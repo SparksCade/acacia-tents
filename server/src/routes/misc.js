@@ -1,0 +1,118 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { Booking, Client, Item, Package, Payment, Staff, User } from '../models/index.js';
+import { allow, requireAuth, wrap } from '../middleware/auth.js';
+import { HOLDING, freeQty } from '../lib/availability.js';
+import { addDays, isDay, today } from '../lib/dates.js';
+import { overlapping, summary } from '../services/bookings.js';
+
+// ---------- auth ----------
+export const auth = Router();
+auth.post('/login', wrap(async (req, res) => {
+  const u = await User.findOne({ phone: req.body.phone, active: true });
+  if (!u || !(await bcrypt.compare(req.body.password || '', u.passwordHash)))
+    return res.status(401).json({ error: 'Wrong phone or password.' });
+  const token = jwt.sign({ id: u._id, role: u.role, name: u.name }, process.env.JWT_SECRET, { expiresIn: '12h' });
+  res.json({ token, user: { id: u._id, name: u.name, role: u.role } });
+}));
+auth.get('/me', requireAuth, (req, res) => res.json(req.user));
+
+// ---------- users (owner only) ----------
+export const users = Router();
+users.get('/', allow(), wrap(async (_req, res) => res.json(await User.find().select('-passwordHash').lean())));
+users.post('/', allow(), wrap(async (req, res) => {
+  const { name, phone, role, password } = req.body;
+  if (!password || password.length < 8) return res.status(400).json({ error: 'Password needs 8 or more characters.' });
+  const u = await User.create({ name, phone, role, passwordHash: await bcrypt.hash(password, 10) });
+  res.status(201).json({ id: u._id, name: u.name, role: u.role });
+}));
+
+// ---------- catalogue ----------
+export const items = Router();
+items.get('/', wrap(async (_req, res) => res.json(await Item.find({ active: true }).sort({ category: 1, price: 1 }).lean())));
+items.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Item.create(req.body))));
+items.patch('/:id', allow('store'), wrap(async (req, res) => {
+  // Store keeper may change counts; only the owner changes prices.
+  const body = req.user.role === 'owner' ? req.body : { qtyOwned: req.body.qtyOwned, minLevel: req.body.minLevel };
+  res.json(await Item.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }));
+}));
+
+export const packages = Router();
+packages.get('/', wrap(async (_req, res) => res.json(await Package.find({ active: true }).populate('items.item').lean())));
+packages.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Package.create(req.body))));
+
+// ---------- clients ----------
+export const clients = Router();
+clients.get('/', wrap(async (req, res) => {
+  const q = req.query.q ? { $or: [{ name: new RegExp(escapeRe(req.query.q), 'i') }, { phone: new RegExp(escapeRe(req.query.q)) }] } : {};
+  res.json(await Client.find(q).sort({ updatedAt: -1 }).limit(50).lean());
+}));
+clients.patch('/:id', allow('booking'), wrap(async (req, res) => res.json(await Client.findByIdAndUpdate(req.params.id, req.body, { new: true }))));
+
+// ---------- staff ----------
+export const staff = Router();
+staff.get('/', wrap(async (_req, res) => res.json(await Staff.find({ active: true }).lean())));
+staff.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Staff.create(req.body))));
+
+// ---------- payments ----------
+export const payments = Router();
+payments.get('/', allow('booking', 'accountant'), wrap(async (_req, res) =>
+  res.json(await Payment.find().populate({ path: 'booking', select: 'number client', populate: { path: 'client', select: 'name' } }).sort({ receivedOn: -1, createdAt: -1 }).limit(200).lean())));
+payments.post('/', allow('booking', 'accountant'), wrap(async (req, res) => {
+  const { booking, amount, method, reference } = req.body;
+  if (!(amount > 0)) return res.status(400).json({ error: 'Enter an amount.' });
+  if (method === 'M-Pesa' && !/^[A-Z0-9]{10}$/.test(String(reference || '').toUpperCase()))
+    return res.status(400).json({ error: 'M-Pesa codes have 10 letters and digits.' });
+  const b = await Booking.findById(booking).lean();
+  if (!b) return res.status(404).json({ error: 'Booking not found.' });
+  const { balance } = await summary(b);
+  if (amount > balance) return res.status(400).json({ error: `That is more than the balance of KES ${balance.toLocaleString('en-KE')}.` });
+  try {
+    const p = await Payment.create({ booking, amount, method, reference: reference?.toUpperCase(), receivedOn: today(), receivedBy: req.user.id });
+    res.status(201).json(p);
+  } catch (e) {
+    if (e.code === 11000) return res.status(409).json({ error: 'This M-Pesa code is already recorded.' });
+    throw e;
+  }
+}));
+payments.post('/:id/reverse', allow('accountant'), wrap(async (req, res) =>
+  res.json(await Payment.findByIdAndUpdate(req.params.id, { reversed: true }, { new: true }))));
+
+// ---------- stock and dashboard ----------
+export const stock = Router();
+stock.get('/', wrap(async (req, res) => {
+  const day = isDay(req.query.date) ? req.query.date : today();
+  const [all, active] = await Promise.all([Item.find({ active: true, perGuest: false }).lean(), overlapping(day, day)]);
+  res.json(all.map((i) => {
+    const free = freeQty(i._id, i.qtyOwned, active, day, day);
+    return { ...i, booked: i.qtyOwned - free, free };
+  }));
+}));
+
+export const dashboard = Router();
+dashboard.get('/', wrap(async (_req, res) => {
+  const t = today();
+  const week = addDays(t, 7);
+  const month = t.slice(0, 7);
+  const [jobs, upcoming, followUps, monthPays, owing] = await Promise.all([
+    Booking.find({ status: { $in: HOLDING }, from: { $lte: addDays(t, 1) }, to: { $gte: t } }).populate('client', 'name phone').populate('crew.staff', 'name').lean(),
+    Booking.countDocuments({ status: { $in: [...HOLDING, 'quoted'] }, from: { $gte: t, $lte: week } }),
+    Booking.find({ $or: [{ status: 'enquiry' }, { status: 'quoted', updatedAt: { $lte: new Date(Date.now() - 2 * 864e5) } }, { status: 'tentative', holdUntil: { $lte: t } }] }).populate('client', 'name phone').lean(),
+    Payment.aggregate([{ $match: { reversed: false, receivedOn: { $regex: `^${month}` } } }, { $group: { _id: null, sum: { $sum: '$amount' } } }]),
+    Booking.find({ status: { $in: ['confirmed', 'dispatched', 'setup', 'returned'] } }).lean()
+  ]);
+  const balances = await Promise.all(owing.map(summary));
+  res.json({
+    today: t,
+    jobs,
+    upcomingCount: upcoming,
+    followUps,
+    receivedThisMonth: monthPays[0]?.sum || 0,
+    owed: balances.reduce((s, m) => s + Math.max(0, m.balance), 0)
+  });
+}));
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

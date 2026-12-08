@@ -1,0 +1,87 @@
+# Acacia Tents & Events — booking and hire system
+
+Back-office system for Acacia Tents & Event Planners, Garissa: quotes, bookings with live stock availability, deposits and M-Pesa payments, dispatch and returns.
+
+Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
+
+## What works now (Phase 1 core)
+
+- Staff sign-in with roles: owner, booking, store, crew_lead, catering, accountant
+- Catalogue of tents, chairs, tables, sound, TVs, podiums, decor, generators and catering, with packages
+- Quote builder: live price and stock check as you type, packages, transport, discount, WhatsApp message
+- Booking workflow: enquiry → quoted → tentative (3-day hold) → confirmed → dispatched → set up → returned → closed, plus lost and released
+- No double-booking: availability counts every holding booking per day, including the setup day before
+- Confirming needs a 50% deposit, an LPO number, or an owner override
+- Payments: M-Pesa (code checked, no duplicates), cash, bank, cheque; never deleted, only reversed
+- Load-out checklist, damage and missing items charged at replacement cost
+- Dashboard: today's jobs, call-backs, money received this month, balances owed
+- Stock view for any date
+- Expired tentative holds are released automatically
+
+All prices and quantities are **placeholders** from the spec. Change them in `server/src/seed.js` before first seeding, or later through the API. The business rules (deposit %, extra-day rate, hold days, transport per km) live in `server/src/lib/pricing.js`.
+
+## Run it locally
+
+You need Node 20+ and MongoDB (local, or a free MongoDB Atlas cluster).
+
+```bash
+# API
+cd server
+cp .env.example .env        # set MONGODB_URI, JWT_SECRET, owner phone and password
+npm install
+npm run seed                # loads the catalogue, packages and the owner login
+npm run dev                 # http://localhost:4000
+
+# Web app (second terminal)
+cd client
+npm install
+npm run dev                 # http://localhost:5173, proxies /api to the server
+```
+
+Sign in with the owner phone and password from `.env`, then add staff with `POST /api/users`.
+
+## Tests
+
+```bash
+cd server && npm test
+```
+
+The tests cover the stock availability, pricing and workflow rules.
+
+## Project layout
+
+```
+server/
+  src/lib/          dates, pricing, availability, workflow (pure, tested)
+  src/models/       Mongoose models: User, Staff, Item, Package, Client, Booking, Payment, Expense
+  src/routes/       REST API
+  src/services/     booking helpers that talk to the database
+  src/jobs/         background job: release expired holds
+  test/             node:test unit tests
+client/
+  src/pages/        Dashboard, Bookings (+ detail), QuoteBuilder, Stock, Payments
+```
+
+## API summary
+
+| Method | Path | Who |
+| --- | --- | --- |
+| POST | /api/auth/login | anyone |
+| GET | /api/dashboard | staff |
+| GET, POST, PATCH | /api/items | read: staff · edit: owner (store keeper: counts only) |
+| GET, POST | /api/packages | read: staff · create: owner |
+| GET, PATCH | /api/clients | staff |
+| GET, POST | /api/bookings | read: staff · create: booking |
+| POST | /api/bookings/check | staff: price and stock check without saving |
+| PATCH | /api/bookings/:id | booking (owner once confirmed) |
+| POST | /api/bookings/:id/status | staff, rules enforced |
+| POST | /api/bookings/:id/lines/:lineId | store, crew_lead: loaded, returned, damaged |
+| GET, POST | /api/payments | booking, accountant |
+| POST | /api/payments/:id/reverse | accountant |
+| GET | /api/stock?date=YYYY-MM-DD | staff |
+
+## Next (from the spec roadmap)
+
+- Phase 2: M-Pesa Daraja STK push and auto-matching, automatic WhatsApp/SMS receipts and reminders, invoices and LPOs
+- Phase 3: catering shopping lists, crew pay, profit per event, portfolio gallery, public date-check page
+- Staff management screens, edit-quote screen, calendar view, offline checklists (PWA)
