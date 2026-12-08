@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, kes, nice, LABEL, NEXT } from '../api.js';
+import { api, getSession, kes, nice, LABEL, NEXT } from '../api.js';
 
 const FILTERS = [['open', 'Open jobs'], ['', 'Everything'], ...Object.entries(LABEL)];
 
@@ -42,8 +42,17 @@ function Detail({ id, onChange }) {
   const [b, setB] = useState(null);
   const [pay, setPay] = useState({ amount: '', method: 'M-Pesa', reference: '' });
   const [msg, setMsg] = useState('');
-  const load = useCallback(() => api(`/bookings/${id}`).then((x) => { setB(x); setPay((p) => ({ ...p, amount: Math.max(0, ['quoted', 'tentative'].includes(x.status) ? x.money.deposit - x.money.paid : x.money.balance) })); }), [id]);
+  const [staff, setStaff] = useState([]);
+  const [crewWarn, setCrewWarn] = useState([]);
+  const role = getSession()?.user?.role;
+  useEffect(() => { api('/staff').then(setStaff).catch(() => {}); }, []);
+  const load = useCallback(() => api(`/bookings/${id}`).then((x) => { setB(x); setCrewWarn(x.crewWarnings || []); setPay((p) => ({ ...p, amount: Math.max(0, ['quoted', 'tentative'].includes(x.status) ? x.money.deposit - x.money.paid : x.money.balance) })); }), [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && nav('/bookings');
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nav]);
   if (!b) return null;
   const close = () => nav('/bookings');
   const act = async (fn, ok) => {
@@ -56,6 +65,17 @@ function Detail({ id, onChange }) {
   const loadout = ['confirmed', 'dispatched', 'setup'].includes(b.status);
   const ret = ['setup', 'returned'].includes(b.status);
   const next = NEXT[b.status];
+  const editable = ['enquiry', 'quoted', 'tentative'].includes(b.status) || role === 'owner';
+  const finished = ['closed', 'lost', 'released'].includes(b.status);
+  const crew = (b.crew || []).map((c) => ({ staff: c.staff?._id ?? c.staff, name: c.staff?.name, lead: c.lead, attended: c.attended }));
+  const saveCrew = async (list, ok) => {
+    setMsg('');
+    try {
+      const r = await api(`/bookings/${id}/crew`, { method: 'POST', body: { crew: list } });
+      setMsg(ok); await load(); setCrewWarn(r.warnings);
+    } catch (e) { setMsg(e.message); }
+  };
+  const nameOf = (sid) => staff.find((x) => x._id === String(sid))?.name || crew.find((c) => String(c.staff) === String(sid))?.name || 'Someone';
 
   return (
     <div className="ov on" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -63,7 +83,10 @@ function Detail({ id, onChange }) {
         <div className="head">
           <div><h2 style={{ fontSize: 26 }}>{b.client.name}</h2>
             <div className="mute">{[b.number, b.eventType, nice(b.from) + (b.to !== b.from ? ` to ${nice(b.to)}` : ''), b.venue, b.guests && `${b.guests} guests`].filter(Boolean).join(' · ')}</div></div>
-          <button className="btn" onClick={close}>Close</button>
+          <div className="chips" style={{ margin: 0 }}>
+            {editable && !finished && <button className="btn" onClick={() => nav(`/bookings/${id}/edit`)}>Edit</button>}
+            <button className="btn" onClick={close}>Close</button>
+          </div>
         </div>
         <p><span className={`pill s-${b.status}`}>{LABEL[b.status]}</span> <span className="mute">· {b.client.phone} · via {b.source}{b.lpoNumber && ` · ${b.lpoNumber}`}{b.holdUntil && b.status === 'tentative' && ` · held until ${nice(b.holdUntil)}`}</span></p>
         {b.conflicts.length > 0 && <div className="warnbox">Stock clash: {b.conflicts.map((c) => c.name).join(', ')}</div>}
@@ -82,6 +105,26 @@ function Detail({ id, onChange }) {
           <span>Paid</span><span className="n">{kes(b.money.paid)}</span>
           <span className="big">Balance</span><span className="big n">{kes(Math.max(0, b.money.balance))}</span>
         </div>
+        <h3 style={{ marginTop: 16 }}>Crew</h3>
+        {crew.map((c) => (
+          <div key={c.staff} className="crew-row">
+            <b style={{ minWidth: '9em' }}>{c.name}</b>
+            <label><input type="checkbox" checked={c.lead} disabled={finished} onChange={(e) => saveCrew(crew.map((x) => (x.staff === c.staff ? { ...x, lead: e.target.checked } : x)), `${c.name} ${e.target.checked ? 'is' : 'is no longer'} crew lead.`)} />Lead</label>
+            <label><input type="checkbox" checked={c.attended} disabled={finished} onChange={(e) => saveCrew(crew.map((x) => (x.staff === c.staff ? { ...x, attended: e.target.checked } : x)), `Attendance saved for ${c.name}.`)} />Came to work</label>
+            {!finished && <button className="btn sm" onClick={() => saveCrew(crew.filter((x) => x.staff !== c.staff), `${c.name} removed.`)}>Remove</button>}
+          </div>
+        ))}
+        {!crew.length && <p className="mute">No crew assigned yet.</p>}
+        {!finished && (
+          <div className="form" style={{ marginTop: 8 }}>
+            <div><label htmlFor="add-crew">Add to this job</label>
+              <select id="add-crew" value="" onChange={(e) => e.target.value && saveCrew([...crew, { staff: e.target.value, lead: !crew.length }], `${nameOf(e.target.value)} added.`)}>
+                <option value="">Choose a person…</option>
+                {staff.filter((x) => !crew.some((c) => String(c.staff) === x._id)).map((x) => <option key={x._id} value={x._id}>{x.name} ({x.role})</option>)}
+              </select></div>
+          </div>
+        )}
+        {crewWarn.length > 0 && <div className="warnbox">{crewWarn.map((w) => `${nameOf(w.staff)} is also on ${w.booking} (${nice(w.from)}${w.to !== w.from ? ` to ${nice(w.to)}` : ''})`).join('. ')}.</div>}
         <h3 style={{ marginTop: 16 }}>Record a payment</h3>
         <div className="form">
           <div><label htmlFor="p-amt">Amount (KES)</label><input id="p-amt" type="number" min="1" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></div>

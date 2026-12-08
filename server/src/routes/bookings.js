@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { Booking, Client, nextBookingNumber } from '../models/index.js';
 import { allow, wrap } from '../middleware/auth.js';
-import { buildLines, conflictsFor, paidFor, summary } from '../services/bookings.js';
+import { buildLines, conflictsFor, overlapping, paidFor, summary } from '../services/bookings.js';
+import { crewClashes } from '../lib/availability.js';
+import { Staff } from '../models/index.js';
 import { checkTransition } from '../lib/workflow.js';
 import { RULES, totals } from '../lib/pricing.js';
 import { addDays, isDay, today } from '../lib/dates.js';
@@ -40,7 +42,9 @@ r.get('/', wrap(async (req, res) => {
 r.get('/:id', wrap(async (req, res) => {
   const b = await Booking.findById(req.params.id).populate('client').populate('crew.staff', 'name phone').lean();
   if (!b) return res.status(404).json({ error: 'Booking not found.' });
-  res.json({ ...b, money: await summary(b), conflicts: await conflictsFor(b) });
+  const crewIds = (b.crew || []).map((c) => c.staff?._id ?? c.staff);
+  const crewWarnings = crewIds.length ? crewClashes(crewIds, b, await overlapping(b.from, b.to)) : [];
+  res.json({ ...b, money: await summary(b), conflicts: await conflictsFor(b), crewWarnings });
 }));
 
 // Check a draft quote without saving: returns totals and any stock clashes.
@@ -86,6 +90,7 @@ r.patch('/:id', allow('booking'), wrap(async (req, res) => {
     const clash = await conflictsFor(b);
     if (clash.length) return res.status(409).json({ error: 'Not enough stock on these dates.', conflicts: clash });
   }
+  if (b.status === 'enquiry' && b.lines.length) b.status = 'quoted';
   b.history.push({ at: new Date(), by: req.user.id, note: 'edited' });
   await b.save();
   res.json(b);
@@ -125,8 +130,27 @@ r.post('/:id/lines/:lineId', allow('store', 'crew_lead'), wrap(async (req, res) 
   res.json(b);
 }));
 
+// Assign crew and record attendance: { crew: [{ staff, lead, attended }] }. Returns warnings for double-booked people.
+r.post('/:id/crew', allow('booking', 'crew_lead'), wrap(async (req, res) => {
+  const b = await Booking.findById(req.params.id);
+  if (!b) return res.status(404).json({ error: 'Booking not found.' });
+  if (['closed', 'lost', 'released'].includes(b.status)) return res.status(409).json({ error: 'This job is finished.' });
+  const crew = Array.isArray(req.body.crew) ? req.body.crew : [];
+  const ids = [...new Set(crew.map((c) => String(c.staff)))];
+  const known = await Staff.countDocuments({ _id: { $in: ids } });
+  if (known !== ids.length) return res.status(400).json({ error: 'Unknown staff member.' });
+  b.crew = ids.map((id) => {
+    const c = crew.find((x) => String(x.staff) === id);
+    return { staff: id, lead: Boolean(c.lead), attended: Boolean(c.attended) };
+  });
+  b.history.push({ at: new Date(), by: req.user.id, note: 'crew updated' });
+  await b.save();
+  const warnings = crewClashes(ids, b, await overlapping(b.from, b.to));
+  res.json({ crew: b.crew, warnings });
+}));
+
 function pick(body) {
-  const keys = ['source', 'eventType', 'venue', 'mapLink', 'siteContact', 'from', 'to', 'guests', 'transportKm', 'discountPct', 'lpoNumber', 'cateringNotes', 'crew'];
+  const keys = ['source', 'eventType', 'venue', 'mapLink', 'siteContact', 'from', 'to', 'guests', 'transportKm', 'discountPct', 'lpoNumber', 'cateringNotes'];
   return Object.fromEntries(keys.filter((k) => k in body).map((k) => [k, body[k]]));
 }
 

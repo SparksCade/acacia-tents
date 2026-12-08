@@ -16,6 +16,10 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - Load-out checklist, damage and missing items charged at replacement cost
 - Dashboard: today's jobs, call-backs, money received this month, balances owed
 - Stock view for any date
+- Month calendar of bookings
+- Edit a quote or held booking (owner can edit confirmed ones), with the same live stock check
+- Staff screen (owner): add logins with roles, switch them off, reset passwords; keep the crew list with daily rates
+- Assign crew to a job, mark the lead and attendance, with a warning when someone is already on another job those dates
 - Expired tentative holds are released automatically
 
 All prices and quantities are **placeholders** from the spec. Change them in `server/src/seed.js` before first seeding, or later through the API. The business rules (deposit %, extra-day rate, hold days, transport per km) live in `server/src/lib/pricing.js`.
@@ -59,7 +63,7 @@ server/
   src/jobs/         background job: release expired holds
   test/             node:test unit tests
 client/
-  src/pages/        Dashboard, Bookings (+ detail), QuoteBuilder, Stock, Payments
+  src/pages/        Dashboard, Calendar, Bookings (+ detail, crew), QuoteBuilder (new + edit), Stock, Payments, Staff
 ```
 
 ## API summary
@@ -76,6 +80,9 @@ client/
 | PATCH | /api/bookings/:id | booking (owner once confirmed) |
 | POST | /api/bookings/:id/status | staff, rules enforced |
 | POST | /api/bookings/:id/lines/:lineId | store, crew_lead: loaded, returned, damaged |
+| POST | /api/bookings/:id/crew | booking, crew_lead: crew, lead, attendance |
+| GET, POST, PATCH | /api/users | owner |
+| GET, POST, PATCH | /api/staff | read: staff · edit: owner |
 | GET, POST | /api/payments | booking, accountant |
 | POST | /api/payments/:id/reverse | accountant |
 | GET | /api/stock?date=YYYY-MM-DD | staff |
@@ -84,4 +91,4 @@ client/
 
 - Phase 2: M-Pesa Daraja STK push and auto-matching, automatic WhatsApp/SMS receipts and reminders, invoices and LPOs
 - Phase 3: catering shopping lists, crew pay, profit per event, portfolio gallery, public date-check page
-- Staff management screens, edit-quote screen, calendar view, offline checklists (PWA)
+- Offline checklists (PWA), crew pay report from attendance

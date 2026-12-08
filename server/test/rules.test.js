@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freeQty, findConflicts } from '../src/lib/availability.js';
+import { freeQty, findConflicts, crewClashes } from '../src/lib/availability.js';
 import { totals, lineTotal } from '../src/lib/pricing.js';
 import { checkTransition } from '../src/lib/workflow.js';
 
@@ -56,4 +56,14 @@ test('statuses cannot be skipped and jobs close only when paid', () => {
   assert.match(checkTransition({ status: 'quoted' }, 'dispatched', ctx), /Cannot move/);
   assert.match(checkTransition({ status: 'returned' }, 'closed', ctx), /Balance/);
   assert.equal(checkTransition({ status: 'tentative' }, 'released', ctx), null);
+});
+
+test('crew on another job with overlapping dates is flagged', () => {
+  const job = { _id: 'new', from: '2026-12-12', to: '2026-12-13' };
+  const others = [
+    { _id: 'a', number: 'AC-1', from: '2026-12-13', to: '2026-12-13', crew: [{ staff: 'yusuf' }] },
+    { _id: 'b', number: 'AC-2', from: '2026-12-20', to: '2026-12-20', crew: [{ staff: 'omar' }] }
+  ];
+  assert.deepEqual(crewClashes(['yusuf', 'omar'], job, others), [{ staff: 'yusuf', booking: 'AC-1', from: '2026-12-13', to: '2026-12-13' }]);
+  assert.deepEqual(crewClashes(['yusuf'], { ...job, _id: 'a' }, others.slice(0, 1)), []);
 });

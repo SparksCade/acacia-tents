@@ -8,7 +8,7 @@ export async function overlapping(from, to) {
   const first = days[0];
   // b overlaps if b.from-1 <= to and b.to >= first; use b.from <= to+1 as a cheap index filter, then exact check in JS.
   return Booking.find({ status: { $in: HOLDING }, to: { $gte: first }, from: { $lte: addOne(to) } })
-    .select('from to lines status number')
+    .select('from to lines status number crew')
     .lean();
 }
 

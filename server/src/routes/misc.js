@@ -27,6 +27,23 @@ users.post('/', allow(), wrap(async (req, res) => {
   const u = await User.create({ name, phone, role, passwordHash: await bcrypt.hash(password, 10) });
   res.status(201).json({ id: u._id, name: u.name, role: u.role });
 }));
+// Change role, switch a login off or on, or reset a password. The owner cannot lock themselves out.
+users.patch('/:id', allow(), wrap(async (req, res) => {
+  const u = await User.findById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'User not found.' });
+  const self = String(u._id) === String(req.user.id);
+  if (self && (req.body.active === false || (req.body.role && req.body.role !== 'owner')))
+    return res.status(400).json({ error: 'You cannot remove your own owner access.' });
+  if ('name' in req.body) u.name = req.body.name;
+  if ('role' in req.body) u.role = req.body.role;
+  if ('active' in req.body) u.active = Boolean(req.body.active);
+  if (req.body.password) {
+    if (req.body.password.length < 8) return res.status(400).json({ error: 'Password needs 8 or more characters.' });
+    u.passwordHash = await bcrypt.hash(req.body.password, 10);
+  }
+  await u.save();
+  res.json({ _id: u._id, name: u.name, phone: u.phone, role: u.role, active: u.active });
+}));
 
 // ---------- catalogue ----------
 export const items = Router();
@@ -52,8 +69,18 @@ clients.patch('/:id', allow('booking'), wrap(async (req, res) => res.json(await 
 
 // ---------- staff ----------
 export const staff = Router();
-staff.get('/', wrap(async (_req, res) => res.json(await Staff.find({ active: true }).lean())));
-staff.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Staff.create(req.body))));
+staff.get('/', wrap(async (req, res) => res.json(await Staff.find(req.query.all ? {} : { active: true }).sort({ name: 1 }).lean())));
+staff.post('/', allow(), wrap(async (req, res) => {
+  const { name, phone, role, dailyRate } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: 'Name is required.' });
+  res.status(201).json(await Staff.create({ name: name.trim(), phone, role, dailyRate }));
+}));
+staff.patch('/:id', allow(), wrap(async (req, res) => {
+  const body = Object.fromEntries(['name', 'phone', 'role', 'dailyRate', 'active'].filter((k) => k in req.body).map((k) => [k, req.body[k]]));
+  const s = await Staff.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true });
+  if (!s) return res.status(404).json({ error: 'Staff member not found.' });
+  res.json(s);
+}));
 
 // ---------- payments ----------
 export const payments = Router();

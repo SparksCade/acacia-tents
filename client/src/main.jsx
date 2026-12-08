@@ -8,6 +8,8 @@ import Bookings from './pages/Bookings.jsx';
 import QuoteBuilder from './pages/QuoteBuilder.jsx';
 import Stock from './pages/Stock.jsx';
 import Payments from './pages/Payments.jsx';
+import Calendar from './pages/Calendar.jsx';
+import Staff from './pages/Staff.jsx';
 
 function Login() {
   const nav = useNavigate();
@@ -48,7 +50,7 @@ function Shell({ children }) {
           <div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div>
           <div className="who">{s.user.name} ({s.user.role})<button onClick={() => { setSession(null); location.href = '/login'; }}>Sign out</button></div>
         </div>
-        <nav className="nav">{tab('/', 'Today')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}</nav>
+        <nav className="nav">{tab('/', 'Today')}{tab('/calendar', 'Calendar')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}{s.user.role === 'owner' && tab('/staff', 'Staff')}</nav>
       </header>
       <main>{children}</main>
     </>
@@ -63,6 +65,9 @@ function App() {
         <Route path="/" element={<Shell><Dashboard /></Shell>} />
         <Route path="/bookings" element={<Shell><Bookings /></Shell>} />
         <Route path="/bookings/:id" element={<Shell><Bookings /></Shell>} />
+        <Route path="/bookings/:id/edit" element={<Shell><QuoteBuilder /></Shell>} />
+        <Route path="/calendar" element={<Shell><Calendar /></Shell>} />
+        <Route path="/staff" element={<Shell><Staff /></Shell>} />
         <Route path="/quote" element={<Shell><QuoteBuilder /></Shell>} />
         <Route path="/stock" element={<Shell><Stock /></Shell>} />
         <Route path="/payments" element={<Shell><Payments /></Shell>} />

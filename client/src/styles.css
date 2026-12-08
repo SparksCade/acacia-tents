@@ -76,3 +76,12 @@ input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:
 .top .who{display:flex;gap:10px;align-items:center;color:#cfe3d7;font-size:13px}
 .top .who button{background:none;border:1px solid #5c8a73;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.cal-head{margin-bottom:6px}.cal-head b{font-size:12px;color:var(--mute);padding-left:6px}
+.day.out{opacity:.45}
+a.ev{text-decoration:none}
+.ev.done{background:var(--soft);color:var(--mute)}
+.crew-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.crew-row label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px}
+.crew-row input[type=checkbox]{width:20px;min-height:20px}
+@media(max-width:600px){.cal-head{display:none}.day:not(.has){display:none}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}}
+.stack select{min-width:10.5em}

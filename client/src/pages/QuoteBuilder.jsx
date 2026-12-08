@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { api, addDays, kes, nice, today } from '../api.js';
 
 const SOURCES = ['TikTok', 'Call', 'WhatsApp', 'Walk-in', 'Referral', 'Facebook'];
@@ -7,6 +7,8 @@ const TYPES = ['Wedding (aroos)', 'Nikah', 'Corporate / workshop', 'Project laun
 
 export default function QuoteBuilder() {
   const nav = useNavigate();
+  const { id } = useParams(); // present when editing an existing booking
+  const [orig, setOrig] = useState(null);
   const [items, setItems] = useState([]);
   const [packs, setPacks] = useState([]);
   const [f, setF] = useState({ name: '', phone: '', source: 'TikTok', eventType: TYPES[0], venue: '', from: addDays(today(), 10), to: addDays(today(), 10), guests: 200, transportKm: 0, discountPct: 0 });
@@ -18,6 +20,14 @@ export default function QuoteBuilder() {
     api('/items').then(setItems);
     api('/packages').then(setPacks);
   }, []);
+  useEffect(() => {
+    if (!id) return;
+    api(`/bookings/${id}`).then((b) => {
+      setOrig(b);
+      setF({ name: b.client.name, phone: b.client.phone, source: b.source, eventType: b.eventType || TYPES[0], venue: b.venue || '', from: b.from, to: b.to, guests: b.guests || 0, transportKm: b.transportKm || 0, discountPct: b.discountPct || 0 });
+      setLines(b.lines.map((l) => ({ item: String(l.item), qty: l.qty })));
+    }).catch((e) => setErr(e.message));
+  }, [id]);
   const byId = useMemo(() => Object.fromEntries(items.map((i) => [i._id, i])), [items]);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'number' ? Math.max(0, +e.target.value || 0) : e.target.value }));
 
@@ -25,7 +35,7 @@ export default function QuoteBuilder() {
   useEffect(() => {
     if (!lines.length) return setCheck(null);
     const t = setTimeout(() => {
-      api('/bookings/check', { method: 'POST', body: { ...f, to: f.to < f.from ? f.from : f.to, lines } })
+      api('/bookings/check', { method: 'POST', body: { ...f, _id: id, to: f.to < f.from ? f.from : f.to, lines } })
         .then(setCheck)
         .catch((e) => setErr(e.message));
     }, 300);
@@ -43,6 +53,13 @@ export default function QuoteBuilder() {
     setErr('');
     if (!f.name.trim() || !f.phone.trim()) return setErr('Add the client name and phone first.');
     try {
+      if (id) {
+        if (f.name !== orig.client.name || f.phone !== orig.client.phone)
+          await api(`/clients/${orig.client._id}`, { method: 'PATCH', body: { name: f.name, phone: f.phone } });
+        await api(`/bookings/${id}`, { method: 'PATCH', body: { ...f, lines } });
+        if (hold && orig.status === 'quoted') await api(`/bookings/${id}/status`, { method: 'POST', body: { to: 'tentative' } });
+        return nav(`/bookings/${id}`);
+      }
       const b = await api('/bookings', { method: 'POST', body: { ...f, client: { name: f.name, phone: f.phone }, lines } });
       if (hold) await api(`/bookings/${b._id}/status`, { method: 'POST', body: { to: 'tentative' } });
       nav(`/bookings/${b._id}`);
@@ -57,7 +74,7 @@ export default function QuoteBuilder() {
   const field = (id, label, input) => <div><label htmlFor={id}>{label}</label>{input}</div>;
   return (
     <>
-      <div className="head"><h2>New quote</h2><span className="mute">Availability is checked as you type</span></div>
+      <div className="head"><h2>{id ? `Edit ${orig?.number || 'quote'}` : 'New quote'}</h2><span className="mute">{id && orig ? `Status: ${orig.status} · ` : ''}Availability is checked as you type</span></div>
       <div className="row g2" style={{ marginTop: 14 }}>
         <section className="card">
           <h3>Client and event</h3>
@@ -112,8 +129,9 @@ export default function QuoteBuilder() {
             </div>
           )}
           <div className="chips" style={{ marginTop: 14 }}>
-            <button className="btn" onClick={() => save(false)} disabled={!lines.length}>Save as quote</button>
-            <button className="btn pri" onClick={() => save(true)} disabled={!lines.length || check?.conflicts?.length > 0}>Client accepted, hold items</button>
+            <button className="btn" onClick={() => save(false)} disabled={!lines.length}>{id ? 'Save changes' : 'Save as quote'}</button>
+            {(!id || orig?.status === 'quoted') && <button className="btn pri" onClick={() => save(true)} disabled={!lines.length || check?.conflicts?.length > 0}>{id ? 'Save and hold items' : 'Client accepted, hold items'}</button>}
+            {id && <button className="btn" onClick={() => nav(`/bookings/${id}`)}>Cancel</button>}
           </div>
           {err && <p className="err">{err}</p>}
         </section>

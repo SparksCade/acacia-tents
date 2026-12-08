@@ -39,3 +39,21 @@ export function findConflicts(booking, items, bookings) {
   }
   return out;
 }
+
+/**
+ * Crew members already on another holding booking whose dates overlap this one (spec C2: warn, don't block).
+ * others: bookings with { _id, number, from, to, crew:[{ staff }] }
+ */
+export function crewClashes(staffIds, booking, others) {
+  const want = new Set(staffIds.map(String));
+  const out = [];
+  for (const b of others) {
+    if (String(b._id) === String(booking._id)) continue;
+    if (b.from > booking.to || b.to < booking.from) continue;
+    for (const c of b.crew || []) {
+      const id = String(c.staff?._id ?? c.staff);
+      if (want.has(id)) out.push({ staff: id, booking: b.number, from: b.from, to: b.to });
+    }
+  }
+  return out;
+}
