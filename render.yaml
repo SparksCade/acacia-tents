@@ -1,0 +1,23 @@
+# Render Blueprint: one web service runs the API and serves the React app.
+# In Render: New > Blueprint > pick this repo, then fill in the values marked sync: false.
+services:
+  - type: web
+    name: acacia-tents
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: TZ
+        value: Africa/Nairobi
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_OWNER_PHONE
+        sync: false
+      - key: SEED_OWNER_PASSWORD
+        sync: false

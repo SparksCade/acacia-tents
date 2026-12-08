@@ -44,6 +44,21 @@ npm run dev                 # http://localhost:5173, proxies /api to the server
 
 Sign in with the owner phone and password from `.env`, then add staff with `POST /api/users`.
 
+## Put it online (Render + MongoDB Atlas)
+
+One Render web service runs the API and serves the web app.
+
+1. **MongoDB Atlas:** in your cluster, open *Database Access* and make a user with a password. Open *Network Access* and add `0.0.0.0/0` (Render's free plan has no fixed IP). Copy the connection string from *Connect → Drivers*, put the password in it, and add the database name before the `?`, for example `...mongodb.net/acacia?retryWrites=true&w=majority`.
+2. **Render:** *New → Blueprint*, pick this repo. Render reads `render.yaml`. Fill in:
+   - `MONGODB_URI`: the Atlas connection string
+   - `SEED_OWNER_PHONE`: the owner's phone, used to sign in
+   - `SEED_OWNER_PASSWORD`: the owner's first password (8+ characters)
+   
+   Or, with an existing web service: Build command `npm run build`, Start command `npm start`, and the same environment variables plus `JWT_SECRET` (any long random text) and `TZ=Africa/Nairobi`.
+3. Open the service's `.onrender.com` link and sign in with the owner phone and password. On first start the server loads the catalogue and creates the owner login by itself.
+
+If the page doesn't open, check the service's *Logs* on Render: `Connected to MongoDB` means the database link works; an `authentication failed` or `timed out` error points to the Atlas user/password or Network Access. The free plan sleeps after 15 minutes idle, so the first visit can take about a minute.
+
 ## Tests
 
 ```bash

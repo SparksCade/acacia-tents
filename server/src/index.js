@@ -3,6 +3,11 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import mongoose from 'mongoose';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Item, User } from './models/index.js';
+import { seedCatalogue } from './seedData.js';
 import { requireAuth } from './middleware/auth.js';
 import bookings from './routes/bookings.js';
 import { auth, clients, dashboard, items, packages, payments, staff, stock, users } from './routes/misc.js';
@@ -12,6 +17,7 @@ process.env.TZ ||= 'Africa/Nairobi';
 if (!process.env.JWT_SECRET) throw new Error('Set JWT_SECRET in server/.env');
 
 const app = express();
+// Same-origin in production (server serves the web app); CLIENT_ORIGIN only matters for local dev.
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
@@ -29,6 +35,15 @@ app.use('/api/payments', payments);
 app.use('/api/stock', stock);
 app.use('/api/dashboard', dashboard);
 
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+
+// Serve the built React app (client/dist) when it exists, so one Render web service runs everything.
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
+
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ error: err.message });
@@ -38,8 +53,12 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = process.env.PORT || 4000;
+if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI (your MongoDB Atlas connection string).');
 await mongoose.connect(process.env.MONGODB_URI);
-app.listen(port, () => console.log(`Acacia API on :${port}`));
+console.log('Connected to MongoDB');
+// First start on an empty database: load the catalogue and create the owner login.
+if ((await Item.estimatedDocumentCount()) === 0 || (await User.estimatedDocumentCount()) === 0) await seedCatalogue();
+app.listen(port, '0.0.0.0', () => console.log(`Acacia API on :${port}`));
 
 // Release tentative holds that ran out, every 30 minutes.
 setInterval(() => releaseExpiredHolds().catch(console.error), 30 * 60 * 1000);
