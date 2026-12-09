@@ -13,7 +13,7 @@ export default function Dashboard() {
     <>
       <div className="head">
         <h2>{nice(d.today)}: {n(d.jobs.length, 'job')} out, {n(d.followUps.length, 'client')} to call back</h2>
-        <Link className="btn pri" to="/quote">New quote</Link>
+        <Link className="btn pri" to="/admin/quote">New quote</Link>
       </div>
       <div className="kpis">
         <div className="kpi"><b>{d.upcomingCount}</b><span>events in the next 7 days</span></div>
@@ -25,7 +25,7 @@ export default function Dashboard() {
         <section className="card">
           <h3>Jobs today and tomorrow</h3>
           {d.jobs.length ? d.jobs.map((b) => (
-            <Link key={b._id} to={`/bookings/${b._id}`} className="job" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
+            <Link key={b._id} to={`/admin/bookings/${b._id}`} className="job" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
               <b>{b.client?.name}</b> · {b.eventType} <span className={`pill s-${b.status}`}>{LABEL[b.status]}</span>
               <div className="mute">{b.venue} · {b.guests} guests · crew: {b.crew?.length ? b.crew.map((c) => c.staff?.name).join(', ') : 'not assigned'}</div>
             </Link>
@@ -34,7 +34,7 @@ export default function Dashboard() {
         <section className="card">
           <h3>Call back</h3>
           {d.followUps.length ? d.followUps.map((b) => (
-            <Link key={b._id} to={`/bookings/${b._id}`} className="job t" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
+            <Link key={b._id} to={`/admin/bookings/${b._id}`} className="job t" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
               <b>{b.client?.name}</b> <span className={`pill s-${b.status}`}>{LABEL[b.status]}</span>
               <div className="mute">{b.client?.phone} · {b.eventType} on {nice(b.from)} · via {b.source}</div>
             </Link>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, getSession, kes } from '../api.js';
+import { photoUrl, uploadPhoto } from '../photo.js';
 
 const NUM = ['price', 'qtyOwned', 'replacementCost', 'minLevel'];
 const BLANK = { category: 'Tents', name: '', unit: '', price: '', qtyOwned: 0, replacementCost: 0, perGuest: false };
@@ -70,7 +71,7 @@ export default function Catalogue() {
         <section key={c} className="card" style={{ marginTop: 14 }}>
           <h3>{c}</h3>
           <div className="scroll"><table className="stack cat"><thead><tr>
-            <th>Item</th><th className="n">Price (KES)</th><th>Per</th><th className="n">Owned</th><th className="n">Min level</th><th className="n">Replacement (KES)</th><th></th>
+            <th>Item</th><th className="n">Price (KES)</th><th>Per</th><th className="n">Owned</th><th className="n">Min level</th><th className="n">Replacement (KES)</th>{owner && <th>Website</th>}<th></th>
           </tr></thead><tbody>
             {shown.filter((i) => i.category === c).map((i) => {
               const d = edits[i._id] && Object.keys(edits[i._id]).length;
@@ -81,12 +82,14 @@ export default function Catalogue() {
               return (
                 <tr key={i._id} style={{ opacity: i.active ? 1 : 0.55 }}>
                   <td>{owner ? <input aria-label="Item name" value={val(i, 'name')} onChange={(e) => change(i, 'name', e.target.value)} /> : i.name}
+                    {owner && <input aria-label={`Website description for ${i.name}`} placeholder="Short description for the website" style={{ marginTop: 6, fontSize: 14, minHeight: 36 }} value={val(i, 'description') || ''} maxLength={400} onChange={(e) => change(i, 'description', e.target.value)} />}
                     {lowRow && <div className="no" style={{ fontSize: 13 }}>Below minimum level</div>}</td>
                   <td className="n">{numIn('price', 'Price', owner)}</td>
                   <td>{i.unit}{i.perGuest ? ' (no stock limit)' : ''}</td>
                   <td className="n">{i.perGuest ? '-' : numIn('qtyOwned', 'Quantity owned')}</td>
                   <td className="n">{i.perGuest ? '-' : numIn('minLevel', 'Minimum level')}</td>
                   <td className="n">{i.perGuest ? '-' : numIn('replacementCost', 'Replacement cost', owner)}</td>
+                  {owner && <td><OnlineCell item={i} onSaved={(it, m) => { setItems((l) => l.map((x) => (x._id === it._id ? it : x))); setMsg(m); }} onError={setMsg} /></td>}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {d ? <button className="btn sm pri" onClick={() => saveRow(i)}>Save</button>
                       : owner && <button className="btn sm" onClick={async () => { try { const r = await api(`/items/${i._id}`, { method: 'PATCH', body: { active: !i.active } }); setItems((l) => l.map((x) => (x._id === i._id ? r.item : x))); setMsg(`${i.name} ${i.active ? 'hidden from quotes' : 'back in quotes'}.`); } catch (e) { setMsg(e.message); } }}>{i.active ? 'Hide' : 'Show'}</button>}
@@ -115,5 +118,31 @@ export default function Catalogue() {
         </section>
       )}
     </>
+  );
+}
+
+// Photo + "show on website" switch for one item.
+function OnlineCell({ item, onSaved, onError }) {
+  const [busy, setBusy] = useState(false);
+  const patch = async (body, m) => { const r = await api(`/items/${item._id}`, { method: 'PATCH', body }); onSaved(r.item, m); };
+  async function pick(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try { const p = await uploadPhoto(f, { caption: item.name }); await patch({ photo: p._id }, `Photo added to ${item.name}.`); }
+    catch (x) { onError(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <label className="thumb" title={item.photo ? 'Change photo' : 'Add photo'}>
+        {item.photo ? <img src={photoUrl(item.photo)} alt="" /> : <span>{busy ? '…' : '+ Photo'}</span>}
+        <input type="file" accept="image/*" onChange={pick} aria-label={`Photo for ${item.name}`} />
+      </label>
+      <label style={{ display: 'flex', gap: 6, alignItems: 'center', margin: 0, color: 'var(--ink)', fontSize: 14 }}>
+        <input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={item.showOnline !== false}
+          onChange={(e) => patch({ showOnline: e.target.checked }, `${item.name} ${e.target.checked ? 'shown on' : 'hidden from'} the website.`).catch((x) => onError(x.message))} />Show
+      </label>
+    </div>
   );
 }

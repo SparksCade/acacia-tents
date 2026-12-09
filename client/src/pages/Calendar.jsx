@@ -48,7 +48,7 @@ export default function Calendar() {
             <div key={d} className={`day ${d === t ? 'today' : ''} ${ev.length ? 'has' : ''} ${out ? 'out' : ''}`}>
               <b>{DAYS[parseDay(d).getDay()]} {parseDay(d).getDate()}</b>
               {ev.map((b) => (
-                <Link key={b._id} to={`/bookings/${b._id}`} className={`ev ${['quoted', 'tentative'].includes(b.status) ? 't' : ''} ${['returned', 'closed'].includes(b.status) ? 'done' : ''}`} title={`${b.client?.name} · ${b.eventType} · ${LABEL[b.status]}`}>
+                <Link key={b._id} to={`/admin/bookings/${b._id}`} className={`ev ${['quoted', 'tentative'].includes(b.status) ? 't' : ''} ${['returned', 'closed'].includes(b.status) ? 'done' : ''}`} title={`${b.client?.name} · ${b.eventType} · ${LABEL[b.status]}`}>
                   {b.client?.name}
                 </Link>
               ))}

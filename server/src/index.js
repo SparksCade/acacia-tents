@@ -10,7 +10,8 @@ import { Item, User } from './models/index.js';
 import { seedCatalogue } from './seedData.js';
 import { requireAuth } from './middleware/auth.js';
 import bookings from './routes/bookings.js';
-import { auth, clients, dashboard, items, packages, payments, staff, stock, users } from './routes/misc.js';
+import publicRoutes from './routes/public.js';
+import { auth, clients, dashboard, items, packages, payments, photos, staff, stock, users } from './routes/misc.js';
 import { releaseExpiredHolds } from './jobs/holds.js';
 
 process.env.TZ ||= 'Africa/Nairobi';
@@ -19,15 +20,19 @@ if (!process.env.JWT_SECRET) throw new Error('Set JWT_SECRET in server/.env');
 const app = express();
 // Same-origin in production (server serves the web app); CLIENT_ORIGIN only matters for local dev.
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
-app.use(express.json({ limit: '1mb' }));
+app.set('trust proxy', 1); // Render sits in front; needed for per-visitor rate limits
+app.use('/api/photos', express.json({ limit: '1.5mb' }));
+app.use(express.json({ limit: '200kb' }));
 app.use(morgan('dev'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/auth', auth);
+app.use('/api/public', publicRoutes);
 app.use('/api', requireAuth);
 app.use('/api/users', users);
 app.use('/api/items', items);
 app.use('/api/packages', packages);
+app.use('/api/photos', photos);
 app.use('/api/clients', clients);
 app.use('/api/staff', staff);
 app.use('/api/bookings', bookings);

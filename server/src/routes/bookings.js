@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { Booking, Client, nextBookingNumber } from '../models/index.js';
 import { allow, wrap } from '../middleware/auth.js';
-import { buildLines, conflictsFor, overlapping, paidFor, summary } from '../services/bookings.js';
+import { buildLines, conflictsFor, defaultDocType, ensureShareToken, overlapping, paidFor, paymentsFor, summary } from '../services/bookings.js';
+import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
+import { BUSINESS } from '../config/business.js';
 import { crewClashes } from '../lib/availability.js';
 import { Staff } from '../models/index.js';
 import { checkTransition } from '../lib/workflow.js';
@@ -147,6 +149,26 @@ r.post('/:id/crew', allow('booking', 'crew_lead'), wrap(async (req, res) => {
   await b.save();
   const warnings = crewClashes(ids, b, await overlapping(b.from, b.to));
   res.json({ crew: b.crew, warnings });
+}));
+
+// Private link the client opens to view, download and accept the quote.
+r.post('/:id/share', allow('booking'), wrap(async (req, res) => {
+  const b = await Booking.findById(req.params.id);
+  if (!b) return res.status(404).json({ error: 'Booking not found.' });
+  const token = await ensureShareToken(b);
+  res.json({ token, url: `${BUSINESS.publicUrl}/q/${token}` });
+}));
+
+// Branded PDF: ?type=quote|confirmation|receipt (defaults by status).
+r.get('/:id/pdf', wrap(async (req, res) => {
+  const b = await Booking.findById(req.params.id).populate('client');
+  if (!b) return res.status(404).json({ error: 'Booking not found.' });
+  const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
+  const token = await ensureShareToken(b);
+  const [money, payments] = await Promise.all([summary(b), paymentsFor(b._id)]);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
+  bookingPdf(res, { b, money, payments, type, quoteUrl: type === 'quote' ? `${BUSINESS.publicUrl}/q/${token}` : null });
 }));
 
 function pick(body) {

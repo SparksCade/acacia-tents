@@ -40,7 +40,10 @@ const itemSchema = new Schema(
     qtyOwned: { type: Number, default: 0, min: 0 },
     replacementCost: { type: Number, default: 0 },
     minLevel: { type: Number, default: 0 },
-    active: { type: Boolean, default: true }
+    active: { type: Boolean, default: true },
+    showOnline: { type: Boolean, default: true },
+    description: { type: String, maxlength: 400 },
+    photo: { type: Schema.Types.ObjectId, ref: 'Photo' }
   },
   audit
 );
@@ -50,7 +53,10 @@ const packageSchema = new Schema(
     name: { type: String, required: true },
     // qty per item; perGuestQty multiplies by guest count (chairs, meals)
     items: [{ item: { type: Schema.Types.ObjectId, ref: 'Item' }, qty: Number, perGuest: Boolean }],
-    active: { type: Boolean, default: true }
+    active: { type: Boolean, default: true },
+    showOnline: { type: Boolean, default: true },
+    description: { type: String, maxlength: 400 },
+    photo: { type: Schema.Types.ObjectId, ref: 'Photo' }
   },
   audit
 );
@@ -86,7 +92,10 @@ const bookingSchema = new Schema(
   {
     number: { type: String, unique: true },
     client: { type: Schema.Types.ObjectId, ref: 'Client', required: true },
-    source: { type: String, enum: ['TikTok', 'Call', 'WhatsApp', 'Walk-in', 'Referral', 'Facebook'], default: 'Call' },
+    source: { type: String, enum: ['TikTok', 'Call', 'WhatsApp', 'Walk-in', 'Referral', 'Facebook', 'Website'], default: 'Call' },
+    shareToken: { type: String, unique: true, sparse: true }, // secret for the client's online quote link
+    acceptedOnlineAt: Date,
+    clientNotes: String, // what the client wrote on a website request
     status: { type: String, enum: [...FLOW, 'lost', 'released'], default: 'enquiry', index: true },
     lostReason: String,
     eventType: String,
@@ -136,6 +145,21 @@ const expenseSchema = new Schema(
   audit
 );
 
+// Images are small (resized in the browser to ~1400px JPEG/WebP), so they live in MongoDB with the rest.
+const photoSchema = new Schema(
+  {
+    data: { type: Buffer, required: true },
+    contentType: { type: String, enum: ['image/jpeg', 'image/webp', 'image/png'], required: true },
+    width: Number,
+    height: Number,
+    caption: { type: String, maxlength: 140 },
+    gallery: { type: Boolean, default: false }, // shown in the website gallery
+    order: { type: Number, default: 0 },
+    credit: { type: String, maxlength: 80 } // e.g. photographer's name, if they asked to be credited
+  },
+  audit
+);
+
 const counterSchema = new Schema({ _id: String, seq: Number });
 
 export const User = model('User', userSchema);
@@ -147,6 +171,7 @@ export const Booking = model('Booking', bookingSchema);
 export const Payment = model('Payment', paymentSchema);
 export const Expense = model('Expense', expenseSchema);
 export const Counter = model('Counter', counterSchema);
+export const Photo = model('Photo', photoSchema);
 
 export async function nextBookingNumber() {
   const c = await Counter.findByIdAndUpdate('booking', { $inc: { seq: 1 } }, { new: true, upsert: true });

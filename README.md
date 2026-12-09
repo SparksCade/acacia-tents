@@ -4,6 +4,16 @@ Back-office system for Acacia Tents & Event Planners, Garissa: quotes, bookings 
 
 Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 
+## Public website
+
+- `/` home page: services, packages, how booking works, gallery, contact
+- `/hire`: clients pick a date and guests, see availability words (Available / Few left / Call us) that account for every booking that day, and build an event list. No prices are shown
+- `/request`: send the list with name, phone, venue and notes; it arrives as a Website enquiry in *Call back*
+- `/q/<link>`: the client's private quote page: view, download PDF, accept (holds items for 3 days)
+- Staff app is at `/admin`. Owner manages gallery photos and packages on *Website*, item photos and *Show online* on *Prices & stock*
+- Branded PDF quotation, booking confirmation and receipt; *Share PDF on WhatsApp* uses the phone's share sheet
+- Business details and terms for documents: `server/src/config/business.js` (placeholders marked)
+
 ## What works now (Phase 1 core)
 
 - Staff sign-in with roles: owner, booking, store, crew_lead, catering, accountant

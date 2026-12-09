@@ -55,3 +55,23 @@ export async function buildLines(rawLines) {
       return { item: it._id, name: it.name, price: it.price, perGuest: it.perGuest, qty: Number(l.qty) };
     });
 }
+
+/** Gives a booking a secret token for its online quote link (created once, then reused). */
+export async function ensureShareToken(booking) {
+  if (!booking.shareToken) {
+    const { randomBytes } = await import('node:crypto');
+    booking.shareToken = randomBytes(18).toString('base64url');
+    await booking.save();
+  }
+  return booking.shareToken;
+}
+
+export async function paymentsFor(bookingId) {
+  return Payment.find({ booking: bookingId, reversed: false }).sort({ receivedOn: 1, createdAt: 1 }).lean();
+}
+
+/** Which document fits the booking's stage when the caller doesn't say. */
+export function defaultDocType(status) {
+  if (['enquiry', 'quoted', 'tentative', 'lost', 'released'].includes(status)) return 'quote';
+  return 'confirmation';
+}

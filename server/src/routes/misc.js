@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { Booking, Client, Item, Package, Payment, Staff, User } from '../models/index.js';
+import { Booking, Client, Item, Package, Payment, Photo, Staff, User } from '../models/index.js';
 import { allow, requireAuth, wrap } from '../middleware/auth.js';
 import { HOLDING, freeQty } from '../lib/availability.js';
 import { addDays, isDay, today } from '../lib/dates.js';
@@ -47,7 +47,7 @@ users.patch('/:id', allow(), wrap(async (req, res) => {
 
 // ---------- catalogue ----------
 export const items = Router();
-const ITEM_FIELDS = ['category', 'name', 'unit', 'price', 'perGuest', 'qtyOwned', 'replacementCost', 'minLevel', 'active'];
+const ITEM_FIELDS = ['category', 'name', 'unit', 'price', 'perGuest', 'qtyOwned', 'replacementCost', 'minLevel', 'active', 'showOnline', 'description', 'photo'];
 const pickItem = (b, keys) => Object.fromEntries(keys.filter((k) => k in b).map((k) => [k, b[k]]));
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
@@ -88,8 +88,38 @@ items.patch('/:id', allow('store'), wrap(async (req, res) => {
 }));
 
 export const packages = Router();
-packages.get('/', wrap(async (_req, res) => res.json(await Package.find({ active: true }).populate('items.item').lean())));
+packages.get('/', wrap(async (req, res) => res.json(await Package.find(req.query.all ? {} : { active: true }).populate('items.item').lean())));
 packages.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Package.create(req.body))));
+packages.patch('/:id', allow(), wrap(async (req, res) => {
+  const body = Object.fromEntries(['name', 'description', 'photo', 'showOnline', 'active', 'items'].filter((k) => k in req.body).map((k) => [k, req.body[k]]));
+  const p = await Package.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }).populate('items.item');
+  if (!p) return res.status(404).json({ error: 'Package not found.' });
+  res.json(p);
+}));
+
+// ---------- photos (owner) ----------
+export const photos = Router();
+const MAX_PHOTO = 900 * 1024;
+photos.get('/', allow(), wrap(async (_req, res) => res.json(await Photo.find().select('-data').sort({ gallery: -1, order: 1, createdAt: -1 }).lean())));
+photos.post('/', allow(), wrap(async (req, res) => {
+  const m = /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(req.body.dataUrl || '');
+  if (!m) return res.status(400).json({ error: 'Send a JPEG, WebP or PNG image.' });
+  const data = Buffer.from(m[2], 'base64');
+  if (data.length > MAX_PHOTO) return res.status(413).json({ error: 'Photo is too large. Try a smaller one.' });
+  const p = await Photo.create({ data, contentType: m[1], width: req.body.width, height: req.body.height, caption: req.body.caption, gallery: Boolean(req.body.gallery), credit: req.body.credit });
+  res.status(201).json({ _id: p._id, caption: p.caption, gallery: p.gallery, width: p.width, height: p.height });
+}));
+photos.patch('/:id', allow(), wrap(async (req, res) => {
+  const body = Object.fromEntries(['caption', 'gallery', 'order', 'credit'].filter((k) => k in req.body).map((k) => [k, req.body[k]]));
+  const p = await Photo.findByIdAndUpdate(req.params.id, body, { new: true }).select('-data');
+  if (!p) return res.status(404).json({ error: 'Photo not found.' });
+  res.json(p);
+}));
+photos.delete('/:id', allow(), wrap(async (req, res) => {
+  await Promise.all([Item.updateMany({ photo: req.params.id }, { $unset: { photo: 1 } }), Package.updateMany({ photo: req.params.id }, { $unset: { photo: 1 } })]);
+  await Photo.findByIdAndDelete(req.params.id);
+  res.json({ ok: true });
+}));
 
 // ---------- clients ----------
 export const clients = Router();

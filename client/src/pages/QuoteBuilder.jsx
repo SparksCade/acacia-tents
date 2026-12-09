@@ -58,11 +58,11 @@ export default function QuoteBuilder() {
           await api(`/clients/${orig.client._id}`, { method: 'PATCH', body: { name: f.name, phone: f.phone } });
         await api(`/bookings/${id}`, { method: 'PATCH', body: { ...f, lines } });
         if (hold && orig.status === 'quoted') await api(`/bookings/${id}/status`, { method: 'POST', body: { to: 'tentative' } });
-        return nav(`/bookings/${id}`);
+        return nav(`/admin/bookings/${id}`);
       }
       const b = await api('/bookings', { method: 'POST', body: { ...f, client: { name: f.name, phone: f.phone }, lines } });
       if (hold) await api(`/bookings/${b._id}/status`, { method: 'POST', body: { to: 'tentative' } });
-      nav(`/bookings/${b._id}`);
+      nav(`/admin/bookings/${b._id}`);
     } catch (e) {
       setErr(e.message);
     }
@@ -131,7 +131,7 @@ export default function QuoteBuilder() {
           <div className="chips" style={{ marginTop: 14 }}>
             <button className="btn" onClick={() => save(false)} disabled={!lines.length}>{id ? 'Save changes' : 'Save as quote'}</button>
             {(!id || orig?.status === 'quoted') && <button className="btn pri" onClick={() => save(true)} disabled={!lines.length || check?.conflicts?.length > 0}>{id ? 'Save and hold items' : 'Client accepted, hold items'}</button>}
-            {id && <button className="btn" onClick={() => nav(`/bookings/${id}`)}>Cancel</button>}
+            {id && <button className="btn" onClick={() => nav(`/admin/bookings/${id}`)}>Cancel</button>}
           </div>
           {err && <p className="err">{err}</p>}
         </section>

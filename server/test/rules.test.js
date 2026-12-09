@@ -67,3 +67,15 @@ test('crew on another job with overlapping dates is flagged', () => {
   assert.deepEqual(crewClashes(['yusuf', 'omar'], job, others), [{ staff: 'yusuf', booking: 'AC-1', from: '2026-12-13', to: '2026-12-13' }]);
   assert.deepEqual(crewClashes(['yusuf'], { ...job, _id: 'a' }, others.slice(0, 1)), []);
 });
+
+test('website shows availability words, sharing stock across same-day events', async () => {
+  const { statusFor } = await import('../src/routes/public.js');
+  // 6 tents owned; two weddings that day already use 2 each -> 2 free.
+  const bs = [booking('a', '2026-12-19', '2026-12-19', 2), booking('b', '2026-12-19', '2026-12-19', 2)];
+  const free = freeQty(TENT, 6, bs, '2026-12-19', '2026-12-19');
+  assert.equal(free, 2);
+  assert.equal(statusFor(free, 6, 1), 'few'); // a third event can still book, but stock is low
+  assert.equal(statusFor(free, 6, 2), 'few'); // exactly enough left: still bookable, shown as limited
+  assert.equal(statusFor(free, 6, 3), 'call');
+  assert.equal(statusFor(6, 6, 2), 'available');
+});

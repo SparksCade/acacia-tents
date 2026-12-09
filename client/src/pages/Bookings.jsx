@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, getSession, kes, nice, LABEL, NEXT } from '../api.js';
+import { api, apiBlob, getSession, kes, nice, shareMessage, waNumber, DOC_LABEL, LABEL, NEXT } from '../api.js';
 
 const FILTERS = [['open', 'Open jobs'], ['', 'Everything'], ...Object.entries(LABEL)];
 
@@ -12,7 +12,7 @@ export default function Bookings() {
   useEffect(() => { load(); }, [load]);
   return (
     <>
-      <div className="head"><h2>Bookings</h2><Link className="btn pri" to="/quote">New quote</Link></div>
+      <div className="head"><h2>Bookings</h2><Link className="btn pri" to="/admin/quote">New quote</Link></div>
       <div className="head" style={{ marginTop: 12 }}>
         <span className="mute">{list.length} shown</span>
         <div style={{ width: 'min(100%,220px)' }}><label htmlFor="flt">Show</label>
@@ -21,7 +21,7 @@ export default function Bookings() {
       <div className="scroll"><table><thead><tr><th>No.</th><th>Client</th><th>Event</th><th>Date</th><th>Status</th><th className="n">Total</th><th className="n">Balance</th></tr></thead><tbody>
         {list.map((b) => (
           <tr key={b._id}>
-            <td><Link to={`/bookings/${b._id}`}>{b.number}</Link></td>
+            <td><Link to={`/admin/bookings/${b._id}`}>{b.number}</Link></td>
             <td>{b.client?.name}<div className="mute">{b.client?.phone}</div></td>
             <td>{b.eventType}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{nice(b.from)}</td>
@@ -49,12 +49,12 @@ function Detail({ id, onChange }) {
   const load = useCallback(() => api(`/bookings/${id}`).then((x) => { setB(x); setCrewWarn(x.crewWarnings || []); setPay((p) => ({ ...p, amount: Math.max(0, ['quoted', 'tentative'].includes(x.status) ? x.money.deposit - x.money.paid : x.money.balance) })); }), [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && nav('/bookings');
+    const onKey = (e) => e.key === 'Escape' && nav('/admin/bookings');
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [nav]);
   if (!b) return null;
-  const close = () => nav('/bookings');
+  const close = () => nav('/admin/bookings');
   const act = async (fn, ok) => {
     setMsg('');
     try { await fn(); setMsg(ok); await load(); onChange(); } catch (e) { setMsg(e.message); }
@@ -84,11 +84,12 @@ function Detail({ id, onChange }) {
           <div><h2 style={{ fontSize: 26 }}>{b.client.name}</h2>
             <div className="mute">{[b.number, b.eventType, nice(b.from) + (b.to !== b.from ? ` to ${nice(b.to)}` : ''), b.venue, b.guests && `${b.guests} guests`].filter(Boolean).join(' · ')}</div></div>
           <div className="chips" style={{ margin: 0 }}>
-            {editable && !finished && <button className="btn" onClick={() => nav(`/bookings/${id}/edit`)}>Edit</button>}
+            {editable && !finished && <button className="btn" onClick={() => nav(`/admin/bookings/${id}/edit`)}>Edit</button>}
             <button className="btn" onClick={close}>Close</button>
           </div>
         </div>
         <p><span className={`pill s-${b.status}`}>{LABEL[b.status]}</span> <span className="mute">· {b.client.phone} · via {b.source}{b.lpoNumber && ` · ${b.lpoNumber}`}{b.holdUntil && b.status === 'tentative' && ` · held until ${nice(b.holdUntil)}`}</span></p>
+        {b.clientNotes && <p className="note-staff"><b>Client wrote:</b> {b.clientNotes}</p>}
         {b.conflicts.length > 0 && <div className="warnbox">Stock clash: {b.conflicts.map((c) => c.name).join(', ')}</div>}
         <div className="scroll"><table><thead><tr><th>{loadout ? 'Loaded' : ''}</th><th>Item</th><th className="n">Qty</th>{ret && <th className="n">Damaged / missing</th>}</tr></thead><tbody>
           {b.lines.map((l) => (
@@ -105,6 +106,7 @@ function Detail({ id, onChange }) {
           <span>Paid</span><span className="n">{kes(b.money.paid)}</span>
           <span className="big">Balance</span><span className="big n">{kes(Math.max(0, b.money.balance))}</span>
         </div>
+        <ShareBox b={b} setMsg={setMsg} />
         <h3 style={{ marginTop: 16 }}>Crew</h3>
         {crew.map((c) => (
           <div key={c.staff} className="crew-row">
@@ -140,5 +142,71 @@ function Detail({ id, onChange }) {
         {msg && <p className="mute">{msg}</p>}
       </div>
     </div>
+  );
+}
+
+// Share the booking with the client: PDF file (phones), download + WhatsApp (laptops), or the online link.
+function ShareBox({ b, setMsg }) {
+  const [busy, setBusy] = useState('');
+  const types = ['quote'];
+  if (['confirmed', 'dispatched', 'setup', 'returned', 'closed'].includes(b.status)) types.push('confirmation');
+  if (b.money.paid > 0) types.push('receipt');
+  const defaultType = types.includes('confirmation') ? (b.money.paid >= b.money.total ? 'receipt' : 'confirmation') : 'quote';
+  const [type, setType] = useState(defaultType);
+
+  async function link() {
+    if (type !== 'quote') return null;
+    const r = await api(`/bookings/${b._id}/share`, { method: 'POST' });
+    return r.url;
+  }
+  async function getFile() {
+    const blob = await apiBlob(`/bookings/${b._id}/pdf?type=${type}`);
+    return new File([blob], `${b.number}-${DOC_LABEL[type].replace(/ /g, '-')}.pdf`, { type: 'application/pdf' });
+  }
+  async function share() {
+    setBusy('share'); setMsg('');
+    try {
+      const [file, url] = await Promise.all([getFile(), link()]);
+      const text = shareMessage(b, type, url);
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text, title: `${DOC_LABEL[type]} ${b.number}` });
+        setMsg('Shared. Pick WhatsApp and the client in the share menu.');
+      } else {
+        download(file);
+        window.open(`https://wa.me/${waNumber(b.client.phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        setMsg('PDF downloaded and WhatsApp opened with the message. Attach the PDF in the chat.');
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') setMsg(e.message);
+    } finally { setBusy(''); }
+  }
+  function download(file) {
+    const u = URL.createObjectURL(file);
+    const a = Object.assign(document.createElement('a'), { href: u, download: file.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+  async function open() {
+    setBusy('open'); setMsg('');
+    try { const f = await getFile(); window.open(URL.createObjectURL(f), '_blank', 'noopener') || download(f); } catch (e) { setMsg(e.message); } finally { setBusy(''); }
+  }
+  async function copyLink() {
+    setBusy('copy'); setMsg('');
+    try { const r = await api(`/bookings/${b._id}/share`, { method: 'POST' }); await navigator.clipboard.writeText(r.url); setMsg('Quote link copied.'); }
+    catch (e) { setMsg(e.message || 'Copy blocked.'); } finally { setBusy(''); }
+  }
+  return (
+    <>
+      <h3 style={{ marginTop: 16 }}>Send to client</h3>
+      <div className="chips" role="radiogroup" aria-label="Document">
+        {types.map((t) => <button key={t} role="radio" aria-checked={type === t} className={`btn sm ${type === t ? 'pri' : ''}`} onClick={() => setType(t)}>{DOC_LABEL[t]}</button>)}
+      </div>
+      <div className="chips">
+        <button className="btn pri" disabled={!!busy} onClick={share}>{busy === 'share' ? 'Preparing…' : 'Share PDF on WhatsApp'}</button>
+        <button className="btn" disabled={!!busy} onClick={open}>{busy === 'open' ? 'Preparing…' : 'View PDF'}</button>
+        {type === 'quote' && <button className="btn" disabled={!!busy} onClick={copyLink}>Copy online quote link</button>}
+      </div>
+      {b.acceptedOnlineAt && <p className="ok" style={{ margin: 0 }}>The client accepted this quote online.</p>}
+    </>
   );
 }
