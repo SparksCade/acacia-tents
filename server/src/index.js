@@ -44,8 +44,16 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 // Serve the built React app (client/dist) when it exists, so one Render web service runs everything.
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist));
-  app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+  // Built JS/CSS have hashed names, so cache them for a year; the page itself is always re-checked,
+  // so phones pick up new versions straight after a deploy. Media changes rarely: one day.
+  app.use(express.static(dist, {
+    setHeaders: (res, file) => {
+      if (file.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+      else if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }));
+  app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 }
 
 // eslint-disable-next-line no-unused-vars
