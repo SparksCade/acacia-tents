@@ -127,6 +127,7 @@ function rateLimited(ip, max = 5, windowMs = 10 * 60 * 1000) {
   if (hits.size > 5000) hits.clear();
   return list.length > max;
 }
+export const LOOKS = ['red-white', 'green-gold', 'orange-white', 'corporate', 'hall', 'home'];
 const clean = (s, n = 120) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 r.post('/requests', wrap(async (req, res) => {
@@ -163,6 +164,7 @@ r.post('/requests', wrap(async (req, res) => {
     venue: clean(b.venue, 120),
     from: b.from, to, guests,
     lines,
+    look: LOOKS.includes(b.look) ? b.look : undefined,
     clientNotes: [pkgs.length ? `Packages chosen: ${pkgs.map((p) => p.name).join(', ')}.` : '', clean(b.notes, 600)].filter(Boolean).join(' '),
     history: [{ at: new Date(), to: 'created', note: 'website request' }]
   });

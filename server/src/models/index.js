@@ -96,6 +96,7 @@ const bookingSchema = new Schema(
     shareToken: { type: String, unique: true, sparse: true }, // secret for the client's online quote link
     acceptedOnlineAt: Date,
     clientNotes: String, // what the client wrote on a website request
+    look: { type: String, maxlength: 40 }, // décor look chosen from the gallery, e.g. 'green-gold'
     status: { type: String, enum: [...FLOW, 'lost', 'released'], default: 'enquiry', index: true },
     lostReason: String,
     eventType: String,

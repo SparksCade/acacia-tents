@@ -14,6 +14,13 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - Branded PDF quotation, booking confirmation and receipt; *Share PDF on WhatsApp* uses the phone's share sheet
 - Business details and terms for documents: `server/src/config/business.js` (placeholders marked)
 
+### Looks and media
+
+- Home page: short muted video at the top (phones: full background), *Choose a look* gallery with tap-to-play clips, *Trusted for big events* strip
+- *I want this look* adds the look and its package to the client's request; staff see the look and reference photos on the booking and can set it in the quote builder
+- Media from the business's own videos is in `client/public/media` (clips compressed to under 1.3 MB each; client names on welcome boards blurred or cut out)
+- Décor items from the videos (red carpet, grass floor, chandeliers, flower stands, arches, sofa, gold/ghost/cross-back chairs, draping, fans) can be hired alone or in the look packages. New catalogue entries are added on server start, insert-only, so owner edits are never overwritten
+
 ## What works now (Phase 1 core)
 
 - Staff sign-in with roles: owner, booking, store, crew_lead, catering, accountant

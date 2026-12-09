@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DatePicker } from './Hire.jsx';
 import { niceDay, Site, Stepper, useEventList, waLink } from './site.jsx';
+import { lookById } from '../looks.js';
 
-const TYPES = ['Wedding (aroos)', 'Nikah', 'Corporate / workshop', 'Project launch', 'Party', 'Funeral', 'Community meeting', 'Other'];
+const TYPES = ['Wedding (aroos)', 'Nikah', 'Soodonis', 'Corporate / workshop', 'Project launch', 'Party', 'Funeral', 'Community meeting', 'Other'];
 
 export default function Request() {
   const nav = useNavigate();
-  const { list, set, setItem, togglePackage, clear, count } = useEventList();
+  const { list, set, setItem, togglePackage, setLook, clear, count } = useEventList();
+  const look = lookById(list.look);
   const [f, setF] = useState({ name: '', phone: '', venue: '', notes: '', website: '' });
   const [err, setErr] = useState('');
   const [sending, setSending] = useState(false);
@@ -18,13 +20,13 @@ export default function Request() {
     e.preventDefault();
     setErr('');
     if (!list.from) return setErr('Choose your event date at the top.');
-    if (!count) return setErr('Add at least one item or package.');
+    if (!items.length && !packs.length) return setErr(look ? 'Your look needs its package: choose it again on the home page, or add items.' : 'Add at least one item or package.');
     setSending(true);
     try {
       const r = await fetch('/api/public/requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...f, eventType: list.eventType, from: list.from, to: list.to || list.from, guests: list.guests, lines: items.map(([item, v]) => ({ item, qty: v.qty })), packages: packs.map(([id]) => id) })
+        body: JSON.stringify({ ...f, eventType: list.eventType, from: list.from, to: list.to || list.from, guests: list.guests, look: list.look || undefined, lines: items.map(([item, v]) => ({ item, qty: v.qty })), packages: packs.map(([id]) => id) })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not send. Please call or WhatsApp us.');
@@ -43,6 +45,13 @@ export default function Request() {
           <div>
             <h2>Your event list</h2>
             <p className="lead">Check quantities, then send. This is a request, not a payment: we confirm availability and send your quote.</p>
+            {look && (
+              <div className="chosenlook" style={{ marginBottom: 10 }}>
+                <img src={look.poster} alt="" />
+                <span style={{ flex: 1 }}><b>Look: {look.name}</b><br /><span className="mute">We will build this style, in your colours</span></span>
+                <button className="ghost" onClick={() => setLook('')}>Remove</button>
+              </div>
+            )}
             <div className="list">
               {packs.map(([id, name]) => (
                 <div className="li" key={id}><span><b>{name}</b><br /><span className="mute">Package, sized for {list.guests} guests</span></span><button className="ghost" onClick={() => togglePackage({ id, name })}>Remove</button></div>

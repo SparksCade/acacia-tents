@@ -172,7 +172,7 @@ r.get('/:id/pdf', wrap(async (req, res) => {
 }));
 
 function pick(body) {
-  const keys = ['source', 'eventType', 'venue', 'mapLink', 'siteContact', 'from', 'to', 'guests', 'transportKm', 'discountPct', 'lpoNumber', 'cateringNotes'];
+  const keys = ['source', 'eventType', 'venue', 'mapLink', 'siteContact', 'from', 'to', 'guests', 'transportKm', 'discountPct', 'lpoNumber', 'cateringNotes', 'look'];
   return Object.fromEntries(keys.filter((k) => k in body).map((k) => [k, body[k]]));
 }
 

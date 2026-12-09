@@ -6,7 +6,6 @@ import mongoose from 'mongoose';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Item, User } from './models/index.js';
 import { seedCatalogue } from './seedData.js';
 import { requireAuth } from './middleware/auth.js';
 import bookings from './routes/bookings.js';
@@ -62,7 +61,8 @@ if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI (your MongoDB Atl
 await mongoose.connect(process.env.MONGODB_URI);
 console.log('Connected to MongoDB');
 // First start on an empty database: load the catalogue and create the owner login.
-if ((await Item.estimatedDocumentCount()) === 0 || (await User.estimatedDocumentCount()) === 0) await seedCatalogue();
+// Every start: add any catalogue items/packages that are new in the code (insert-only) and the owner login if missing.
+await seedCatalogue();
 app.listen(port, '0.0.0.0', () => console.log(`Acacia API on :${port}`));
 
 // Release tentative holds that ran out, every 30 minutes.

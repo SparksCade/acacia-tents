@@ -4,7 +4,7 @@ import { Logo } from './art.jsx';
 import './public.css';
 
 const KEY = 'acacia.eventlist';
-const EMPTY = { from: '', to: '', guests: 100, eventType: 'Wedding (aroos)', items: {}, packages: {} };
+const EMPTY = { from: '', to: '', guests: 100, eventType: 'Wedding (aroos)', items: {}, packages: {}, look: '' };
 const Ctx = createContext(null);
 
 function load() {
@@ -29,8 +29,9 @@ export function EventListProvider({ children }) {
       if (packages[p.id]) delete packages[p.id]; else packages[p.id] = p.name;
       return { ...l, packages };
     }),
+    setLook: (look) => setList((l) => ({ ...l, look })),
     clear: () => setList((l) => ({ ...EMPTY, from: l.from, to: l.to, guests: l.guests })),
-    count: Object.keys(list.items).length + Object.keys(list.packages).length
+    count: Object.keys(list.items).length + Object.keys(list.packages).length + (list.look ? 1 : 0)
   }), [list]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
@@ -82,3 +83,10 @@ export function Stepper({ value, onChange, label, min = 0 }) {
     </div>
   );
 }
+
+/** Plays only when tapped (or autoplay for the hero), never on data-saver or reduced-motion. */
+export const quietMotion = () => {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true;
+  } catch { return false; }
+};

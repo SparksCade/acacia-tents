@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { lookById } from '../looks.js';
 import { api, apiBlob, getSession, kes, nice, shareMessage, waNumber, DOC_LABEL, LABEL, NEXT } from '../api.js';
 
 const FILTERS = [['open', 'Open jobs'], ['', 'Everything'], ...Object.entries(LABEL)];
@@ -89,6 +90,12 @@ function Detail({ id, onChange }) {
           </div>
         </div>
         <p><span className={`pill s-${b.status}`}>{LABEL[b.status]}</span> <span className="mute">· {b.client.phone} · via {b.source}{b.lpoNumber && ` · ${b.lpoNumber}`}{b.holdUntil && b.status === 'tentative' && ` · held until ${nice(b.holdUntil)}`}</span></p>
+        {lookById(b.look) && (
+          <div className="note-staff" style={{ display: 'grid', gap: 8 }}>
+            <b>Look: {lookById(b.look).name}</b>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>{lookById(b.look).photos.map((p) => <a key={p} href={p} target="_blank" rel="noopener"><img src={p} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8 }} /></a>)}</div>
+          </div>
+        )}
         {b.clientNotes && <p className="note-staff"><b>Client wrote:</b> {b.clientNotes}</p>}
         {b.conflicts.length > 0 && <div className="warnbox">Stock clash: {b.conflicts.map((c) => c.name).join(', ')}</div>}
         <div className="scroll"><table><thead><tr><th>{loadout ? 'Loaded' : ''}</th><th>Item</th><th className="n">Qty</th>{ret && <th className="n">Damaged / missing</th>}</tr></thead><tbody>

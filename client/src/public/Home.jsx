@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HeroArt, ICONS, iconFor } from './art.jsx';
-import { BIZ, Site, useEventList, waLink } from './site.jsx';
+import { BIZ, quietMotion, Site, useEventList, waLink } from './site.jsx';
+import { LOOKS } from '../looks.js';
 
 const SERVICES = [
   ['Tents', 'Tents', 'Marquees for 50 to 400+ guests, pagodas, side walls'],
@@ -14,22 +15,56 @@ const SERVICES = [
 
 export default function Home() {
   const [cat, setCat] = useState(null);
-  const { list, togglePackage } = useEventList();
+  const { list, set, togglePackage, setLook } = useEventList();
+  const [still] = useState(quietMotion);
   useEffect(() => { fetch('/api/public/catalogue').then((r) => r.json()).then(setCat).catch(() => setCat({ items: [], packages: [], gallery: [] })); }, []);
   const main = cat?.gallery?.[0];
 
   return (
     <Site>
       <section className="hero">
-        {main ? <img className="shot" src={`/api/public/photos/${main._id}`} alt="" /> : <HeroArt className="art" />}
+        <img className="shot blurbg" src={main ? `/api/public/photos/${main._id}` : '/media/gg-carpet.jpg'} alt="" />
         <div className="shade" />
+        <div className="wrap herogrid">
+          <div>
+            <span className="tag">Garissa · weddings, nikah, soodonis, corporate and community events</span>
+            <h1>Tents, décor and sound for your event, set up and taken down for you</h1>
+            <p>Choose a look or build your own list, send us a request, and we call you back with a quote. Your event is our responsibility.</p>
+            <div className="acts">
+              <Link className="cta" to="/hire">Plan my event</Link>
+              <a className="ghost" href="#looks">See our looks</a>
+            </div>
+          </div>
+          <figure className="reel" aria-label="A walk into one of our green and white aroos tents">
+            {still
+              ? <img src="/media/gg-carpet.jpg" alt="Red carpet into a green and white aroos tent" />
+              : <video src="/media/hero.mp4" poster="/media/gg-carpet.jpg" autoPlay muted loop playsInline preload="metadata" />}
+          </figure>
+        </div>
+      </section>
+
+      <section className="trust">
         <div className="wrap">
-          <span className="tag">Garissa · weddings, nikah, corporate and community events</span>
-          <h1>Tents, décor and sound for your event, set up and taken down for you</h1>
-          <p>Choose what you need, send us a request, and we call you back with a quote. Your event is our responsibility.</p>
-          <div className="acts">
-            <Link className="cta" to="/hire">Plan my event</Link>
-            <a className="ghost" href={waLink('Asc, I would like to book tents for an event.')} rel="noopener">WhatsApp us</a>
+          <img src="/media/corp-tents.jpg" alt="White tents and seating at the Kenya Science and Engineering Fair, Garissa High School" loading="lazy" />
+          <p><b>Trusted for big events.</b> Tents and seating for the 62nd Kenya Science &amp; Engineering Fair at Garissa High School, and for weddings across Garissa every week.</p>
+        </div>
+      </section>
+
+      <section className="band sand" id="looks">
+        <div className="wrap">
+          <h2>Choose a look</h2>
+          <p className="lead">Real setups by our team. Tap a picture to see it moving. Pick the look you like and we build it for your day, adjusted to your colours and guests.</p>
+          <div className="looks">
+            {LOOKS.map((l) => (
+              <LookCard key={l.id} look={l} chosen={list.look === l.id}
+                onChoose={() => {
+                  const pack = cat?.packages?.find((p) => p.name === l.pack);
+                  if (list.look === l.id) { setLook(''); return; }
+                  setLook(l.id);
+                  if (l.eventType !== 'Other') set({ eventType: l.eventType });
+                  if (pack && !list.packages[pack.id]) togglePackage(pack);
+                }} />
+            ))}
           </div>
         </div>
       </section>
@@ -46,7 +81,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="band sand" id="packages">
+      <section className="band" id="packages">
         <div className="wrap">
           <h2>Packages that make it simple</h2>
           <p className="lead">Pick a package and adjust it, or build your own list. Prices depend on your date, guests and venue, so we quote each event.</p>
@@ -85,22 +120,22 @@ export default function Home() {
         </div>
       </section>
 
-      {cat?.gallery?.length > 0 && (
-        <section className="band sand" id="gallery">
-          <div className="wrap">
-            <h2>Recent events</h2>
-            <p className="lead">More on our <a href={BIZ.tiktok} rel="noopener">TikTok</a>.</p>
-            <div className="gallery">
-              {cat.gallery.map((g) => (
-                <figure key={g._id}>
-                  <img src={`/api/public/photos/${g._id}`} alt={g.caption || 'Event setup by Acacia Tents'} loading="lazy" />
-                  {(g.caption || g.credit) && <figcaption>{g.caption}{g.credit ? ` · Photo: ${g.credit}` : ''}</figcaption>}
-                </figure>
-              ))}
-            </div>
+      <section className="band sand" id="gallery">
+        <div className="wrap">
+          <h2>Recent events</h2>
+          <p className="lead">More on our <a href={BIZ.tiktok} rel="noopener">TikTok</a>.</p>
+          <div className="gallery">
+            {(cat?.gallery?.length ? cat.gallery.map((g) => ({ src: `/api/public/photos/${g._id}`, caption: g.caption, credit: g.credit, key: g._id }))
+              : LOOKS.flatMap((l) => l.photos.slice(0, 2).map((src) => ({ src, caption: l.name, key: src })))
+            ).map((g) => (
+              <figure key={g.key}>
+                <img src={g.src} alt={g.caption || 'Event setup by Acacia Tents'} loading="lazy" />
+                {(g.caption || g.credit) && <figcaption>{g.caption}{g.credit ? ` · Photo: ${g.credit}` : ''}</figcaption>}
+              </figure>
+            ))}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       <section className="band" id="contact">
         <div className="wrap contact">
@@ -123,3 +158,35 @@ export default function Home() {
   );
 }
 
+
+function LookCard({ look, chosen, onChoose }) {
+  const ref = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [shot, setShot] = useState(look.poster);
+  function toggle() {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) { v.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); } else { v.pause(); setPlaying(false); }
+  }
+  return (
+    <article className={`look ${chosen ? 'on' : ''}`}>
+      <div className="lookmedia">
+        {playing || shot === look.poster
+          ? <video ref={ref} src={look.clip} poster={look.poster} muted loop playsInline preload="none" onClick={toggle} onEnded={() => setPlaying(false)} style={{ display: shot === look.poster ? 'block' : 'none' }} />
+          : null}
+        {shot !== look.poster && <img src={shot} alt={look.name} />}
+        {shot === look.poster && <button className="play" onClick={toggle} aria-label={playing ? `Pause ${look.name} video` : `Play ${look.name} video`}>{playing ? '❚❚' : '▶'}</button>}
+      </div>
+      <div className="thumbs">
+        {[look.poster, ...look.photos.filter((p) => p !== look.poster)].slice(0, 4).map((p) => (
+          <button key={p} className={shot === p ? 'on' : ''} onClick={() => { ref.current?.pause(); setPlaying(false); setShot(p); }} aria-label={`Show photo of ${look.name}`}><img src={p} alt="" loading="lazy" /></button>
+        ))}
+      </div>
+      <div className="body">
+        <h3>{look.name}</h3>
+        <p>{look.line}</p>
+        <button className={chosen ? 'ghost' : 'cta'} onClick={onChoose}>{chosen ? 'Chosen ✓' : 'I want this look'}</button>
+      </div>
+    </article>
+  );
+}

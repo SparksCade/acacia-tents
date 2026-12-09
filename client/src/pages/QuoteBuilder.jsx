@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, addDays, kes, nice, today } from '../api.js';
+import { LOOKS } from '../looks.js';
 
 const SOURCES = ['TikTok', 'Call', 'WhatsApp', 'Walk-in', 'Referral', 'Facebook'];
-const TYPES = ['Wedding (aroos)', 'Nikah', 'Corporate / workshop', 'Project launch', 'Party', 'Funeral', 'Community meeting'];
+const TYPES = ['Wedding (aroos)', 'Nikah', 'Soodonis', 'Corporate / workshop', 'Project launch', 'Party', 'Funeral', 'Community meeting'];
 
 export default function QuoteBuilder() {
   const nav = useNavigate();
@@ -11,7 +12,7 @@ export default function QuoteBuilder() {
   const [orig, setOrig] = useState(null);
   const [items, setItems] = useState([]);
   const [packs, setPacks] = useState([]);
-  const [f, setF] = useState({ name: '', phone: '', source: 'TikTok', eventType: TYPES[0], venue: '', from: addDays(today(), 10), to: addDays(today(), 10), guests: 200, transportKm: 0, discountPct: 0 });
+  const [f, setF] = useState({ name: '', phone: '', source: 'TikTok', eventType: TYPES[0], venue: '', from: addDays(today(), 10), to: addDays(today(), 10), guests: 200, transportKm: 0, discountPct: 0, look: '' });
   const [lines, setLines] = useState([]);
   const [check, setCheck] = useState(null);
   const [err, setErr] = useState('');
@@ -24,7 +25,7 @@ export default function QuoteBuilder() {
     if (!id) return;
     api(`/bookings/${id}`).then((b) => {
       setOrig(b);
-      setF({ name: b.client.name, phone: b.client.phone, source: b.source, eventType: b.eventType || TYPES[0], venue: b.venue || '', from: b.from, to: b.to, guests: b.guests || 0, transportKm: b.transportKm || 0, discountPct: b.discountPct || 0 });
+      setF({ name: b.client.name, phone: b.client.phone, source: b.source, eventType: b.eventType || TYPES[0], venue: b.venue || '', from: b.from, to: b.to, guests: b.guests || 0, transportKm: b.transportKm || 0, discountPct: b.discountPct || 0, look: b.look || '' });
       setLines(b.lines.map((l) => ({ item: String(l.item), qty: l.qty })));
     }).catch((e) => setErr(e.message));
   }, [id]);
@@ -87,6 +88,7 @@ export default function QuoteBuilder() {
             {field('q-to', 'To', <input id="q-to" type="date" min={f.from} value={f.to} onChange={set('to')} />)}
             {field('q-venue', 'Venue', <input id="q-venue" value={f.venue} onChange={set('venue')} />)}
             {field('q-guests', 'Guests', <input id="q-guests" type="number" value={f.guests} onChange={set('guests')} />)}
+            {field('q-look', 'Décor look', <select id="q-look" value={f.look} onChange={set('look')}><option value="">None / custom</option>{LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>)}
             {field('q-km', 'Km outside town', <input id="q-km" type="number" value={f.transportKm} onChange={set('transportKm')} />)}
             {field('q-disc', 'Discount %', <input id="q-disc" type="number" max="50" value={f.discountPct} onChange={set('discountPct')} />)}
           </div>
