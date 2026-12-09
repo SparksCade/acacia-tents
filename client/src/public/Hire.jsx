@@ -37,9 +37,13 @@ export default function Hire() {
 
   const cats = useMemo(() => {
     const c = [...new Set((cat?.items || []).map((i) => i.category))];
-    return c.sort((a, b) => (ORDER.indexOf(a) + 99 * (ORDER.indexOf(a) < 0)) - (ORDER.indexOf(b) + 99 * (ORDER.indexOf(b) < 0)));
+    const r = (x) => (ORDER.includes(x) ? ORDER.indexOf(x) : ORDER.length);
+    return c.sort((a, b) => r(a) - r(b) || a.localeCompare(b));
   }, [cat]);
-  const items = (cat?.items || []).filter((i) => filter === 'All' || i.category === filter || (filter === 'Chairs' && i.category === 'Tables'));
+  const rank = (c) => (ORDER.includes(c) ? ORDER.indexOf(c) : ORDER.length);
+  const items = (cat?.items || [])
+    .filter((i) => filter === 'All' || i.category === filter || (filter === 'Chairs' && i.category === 'Tables'))
+    .sort((a, b) => rank(a.category) - rank(b.category));
   const pill = (s) => s && <span className={`avail ${s}`}>{STATUS[s]}</span>;
 
   return (
