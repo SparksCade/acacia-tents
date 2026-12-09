@@ -47,12 +47,44 @@ users.patch('/:id', allow(), wrap(async (req, res) => {
 
 // ---------- catalogue ----------
 export const items = Router();
-items.get('/', wrap(async (_req, res) => res.json(await Item.find({ active: true }).sort({ category: 1, price: 1 }).lean())));
-items.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Item.create(req.body))));
+const ITEM_FIELDS = ['category', 'name', 'unit', 'price', 'perGuest', 'qtyOwned', 'replacementCost', 'minLevel', 'active'];
+const pickItem = (b, keys) => Object.fromEntries(keys.filter((k) => k in b).map((k) => [k, b[k]]));
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+
+// ?all=1 includes hidden items (for the Prices & stock screen).
+items.get('/', wrap(async (req, res) =>
+  res.json(await Item.find(req.query.all ? {} : { active: true }).sort({ category: 1, price: 1 }).lean())));
+
+items.post('/', allow(), wrap(async (req, res) => {
+  const body = pickItem(req.body, ITEM_FIELDS);
+  if (!body.name?.trim() || !body.category?.trim() || !body.unit?.trim()) return res.status(400).json({ error: 'Name, category and unit are required.' });
+  if (!(body.price >= 0)) return res.status(400).json({ error: 'Enter a price.' });
+  let code = slug(body.name) || 'item';
+  for (let i = 2; await Item.exists({ code }); i++) code = `${slug(body.name)}-${i}`;
+  res.status(201).json(await Item.create({ ...body, name: body.name.trim(), category: body.category.trim(), code }));
+}));
+
 items.patch('/:id', allow('store'), wrap(async (req, res) => {
-  // Store keeper may change counts; only the owner changes prices.
-  const body = req.user.role === 'owner' ? req.body : { qtyOwned: req.body.qtyOwned, minLevel: req.body.minLevel };
-  res.json(await Item.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }));
+  // Store keeper may change counts; only the owner changes prices, names and visibility.
+  const keys = req.user.role === 'owner' ? ITEM_FIELDS : ['qtyOwned', 'minLevel'];
+  const body = pickItem(req.body, keys);
+  for (const k of ['price', 'qtyOwned', 'replacementCost', 'minLevel'])
+    if (k in body && !(Number(body[k]) >= 0)) return res.status(400).json({ error: `${k} must be 0 or more.` });
+  const it = await Item.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true });
+  if (!it) return res.status(404).json({ error: 'Item not found.' });
+  // Warn (not block) when the new count is below what is already booked on a future day.
+  let warning = null;
+  if ('qtyOwned' in body && !it.perGuest) {
+    const upcoming = await overlapping(today(), addDays(today(), 365));
+    let peak = 0;
+    for (let d = today(); d <= addDays(today(), 365); d = addDays(d, 1)) {
+      const used = it.qtyOwned - freeQty(it._id, it.qtyOwned, upcoming, d, d);
+      if (used > peak) peak = used;
+      if (d > addDays(today(), 120)) break; // next four months is enough for a warning
+    }
+    if (peak > it.qtyOwned) warning = `${peak} are already booked on a coming date, more than the ${it.qtyOwned} you now own.`;
+  }
+  res.json({ item: it, warning });
 }));
 
 export const packages = Router();

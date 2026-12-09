@@ -17,12 +17,13 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - Dashboard: today's jobs, call-backs, money received this month, balances owed
 - Stock view for any date
 - Month calendar of bookings
+- Prices & stock screen: owner edits names, prices, quantities, replacement costs and minimum levels, adds items and hides old ones; store keeper updates counts only; warning when a count drops below what is already booked
 - Edit a quote or held booking (owner can edit confirmed ones), with the same live stock check
 - Staff screen (owner): add logins with roles, switch them off, reset passwords; keep the crew list with daily rates
 - Assign crew to a job, mark the lead and attendance, with a warning when someone is already on another job those dates
 - Expired tentative holds are released automatically
 
-All prices and quantities are **placeholders** from the spec. Change them in `server/src/seed.js` before first seeding, or later through the API. The business rules (deposit %, extra-day rate, hold days, transport per km) live in `server/src/lib/pricing.js`.
+All prices and quantities start as **placeholders** from the spec. The owner changes them on the *Prices & stock* screen. The business rules (deposit %, extra-day rate, hold days, transport per km) live in `server/src/lib/pricing.js`.
 
 ## Run it locally
 

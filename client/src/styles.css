@@ -85,3 +85,4 @@ a.ev{text-decoration:none}
 .crew-row input[type=checkbox]{width:20px;min-height:20px}
 @media(max-width:600px){.cal-head{display:none}.day:not(.has){display:none}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}}
 .stack select{min-width:10.5em}
+.cat td{vertical-align:middle}
