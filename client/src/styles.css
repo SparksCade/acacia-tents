@@ -95,3 +95,9 @@ a.ev{text-decoration:none}
 .gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .gal figcaption{padding:8px;display:grid;gap:6px}
 .note-staff{background:var(--soft);border-radius:10px;padding:10px 12px;margin:8px 0}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--sun);color:#1b1500;font-size:12px;font-weight:700}
+.alert-toast{position:fixed;right:16px;bottom:16px;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(92vw,460px);background:var(--bg);color:var(--ink);border:2px solid var(--sun);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgb(0 0 0/.25)}
+.alert-toast span{flex:1 1 200px;font-weight:600}
+.remind{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--sun);background:light-dark(#fff8e1,#2a230b);border-radius:12px;padding:10px 14px;margin:12px 0}
+.pkg-edit{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--bg)}
+.pkg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}

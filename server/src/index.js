@@ -10,7 +10,7 @@ import { seedCatalogue } from './seedData.js';
 import { requireAuth } from './middleware/auth.js';
 import bookings from './routes/bookings.js';
 import publicRoutes from './routes/public.js';
-import { auth, clients, dashboard, items, packages, payments, photos, staff, stock, users } from './routes/misc.js';
+import { alerts, auth, backup, clients, dashboard, items, packages, payments, photos, settings, staff, stock, users } from './routes/misc.js';
 import { releaseExpiredHolds } from './jobs/holds.js';
 
 process.env.TZ ||= 'Africa/Nairobi';
@@ -38,6 +38,9 @@ app.use('/api/bookings', bookings);
 app.use('/api/payments', payments);
 app.use('/api/stock', stock);
 app.use('/api/dashboard', dashboard);
+app.use('/api/settings', settings);
+app.use('/api/alerts', alerts);
+app.use('/api/backup', backup);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
@@ -60,7 +63,7 @@ if (fs.existsSync(dist)) {
 app.use((err, _req, res, _next) => {
   if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ error: err.message });
   if (err.code === 11000) return res.status(409).json({ error: 'That record already exists.' });
-  console.error(err);
+  if (!err.status || err.status >= 500) console.error(err);
   res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong.' });
 });
 

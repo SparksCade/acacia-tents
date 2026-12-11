@@ -21,6 +21,14 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - Media from the business's own videos is in `client/public/media` (clips compressed to under 1.3 MB each; client names on welcome boards blurred or cut out)
 - Décor items from the videos (red carpet, grass floor, chandeliers, flower stands, arches, sofa, gold/ghost/cross-back chairs, draping, fans) can be hired alone or in the look packages. New catalogue entries are added on server start, insert-only, so owner edits are never overwritten
 
+### Running safely
+
+- **Settings** (owner): business name, phones, WhatsApp, location, how clients pay (Paybill/Till) and terms. PDFs, the website and quote pages use them straight away
+- **Backup** (owner): *Settings → Download backup* (with or without photos). The Today screen reminds the owner after 7 days. Restore into a database with `npm run restore --prefix server -- backup.json --yes` (add `--replace` to wipe first)
+- **Sign-in**: 5 wrong passwords lock that phone and device for 15 minutes; everyone can change their own password in Settings
+- **New-request alerts**: the staff app checks every minute and shows a badge on Today, a sound and a pop-up. Optional SMS through Africa's Talking: set `AT_USERNAME`, `AT_API_KEY` and `ALERT_PHONES` (comma-separated) in Render; `AT_SENDER_ID` if you have one
+- **Packages**: owner creates packages and edits their contents (quantity, or per guest) on the Website screen
+
 ## What works now (Phase 1 core)
 
 - Staff sign-in with roles: owner, booking, store, crew_lead, catering, accountant

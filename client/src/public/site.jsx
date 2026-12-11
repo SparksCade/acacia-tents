@@ -14,6 +14,13 @@ function load() {
 /** The client's event list: date, guests, chosen items and packages. Kept on their device. */
 export function EventListProvider({ children }) {
   const [list, setList] = useState(load);
+  const [bizVersion, setBizVersion] = useState(0);
+  // Business details come from the owner's Settings; the built-in values show until they load.
+  useEffect(() => {
+    fetch('/api/public/business').then((r) => (r.ok ? r.json() : null)).then((b) => {
+      if (b && Array.isArray(b.phones) && b.phones.length) { Object.assign(BIZ, b); setBizVersion((v) => v + 1); }
+    }).catch(() => {});
+  }, []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private mode */ } }, [list]);
   const api = useMemo(() => ({
     list,
@@ -31,8 +38,9 @@ export function EventListProvider({ children }) {
     }),
     setLook: (look) => setList((l) => ({ ...l, look })),
     clear: () => setList((l) => ({ ...EMPTY, from: l.from, to: l.to, guests: l.guests })),
-    count: Object.keys(list.items).length + Object.keys(list.packages).length + (list.look ? 1 : 0)
-  }), [list]);
+    count: Object.keys(list.items).length + Object.keys(list.packages).length + (list.look ? 1 : 0),
+    bizVersion
+  }), [list, bizVersion]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 export const useEventList = () => useContext(Ctx);

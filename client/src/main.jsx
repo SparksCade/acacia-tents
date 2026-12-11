@@ -12,6 +12,8 @@ import Calendar from './pages/Calendar.jsx';
 import Staff from './pages/Staff.jsx';
 import Catalogue from './pages/Catalogue.jsx';
 import WebsiteAdmin from './pages/WebsiteAdmin.jsx';
+import Settings from './pages/Settings.jsx';
+import { AlertToast, useRequestAlerts } from './alerts.jsx';
 import { EventListProvider } from './public/site.jsx';
 import Home from './public/Home.jsx';
 import Hire from './public/Hire.jsx';
@@ -49,6 +51,11 @@ function Login() {
 function Shell({ children }) {
   const s = getSession();
   if (!s) return <Navigate to="/admin/login" replace />;
+  return <ShellInner s={s}>{children}</ShellInner>;
+}
+
+function ShellInner({ s, children }) {
+  const { count, toast, closeToast } = useRequestAlerts();
   const tab = (to, text) => <NavLink to={`/admin${to}`} end className={({ isActive }) => (isActive ? 'on' : '')}>{text}</NavLink>;
   return (
     <>
@@ -57,9 +64,10 @@ function Shell({ children }) {
           <div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div>
           <div className="who">{s.user.name} ({s.user.role})<button onClick={() => { setSession(null); location.href = '/admin/login'; }}>Sign out</button></div>
         </div>
-        <nav className="nav">{tab('', 'Today')}{tab('/calendar', 'Calendar')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}{['owner', 'store'].includes(s.user.role) && tab('/catalogue', 'Prices & stock')}{s.user.role === 'owner' && tab('/website', 'Website')}{s.user.role === 'owner' && tab('/staff', 'Staff')}</nav>
+        <nav className="nav"><NavLink to="/admin" end className={({ isActive }) => (isActive ? 'on' : '')}>Today{count > 0 && <span className="badge" aria-label={`${count} new website requests`}>{count}</span>}</NavLink>{tab('/calendar', 'Calendar')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}{['owner', 'store'].includes(s.user.role) && tab('/catalogue', 'Prices & stock')}{s.user.role === 'owner' && tab('/website', 'Website')}{s.user.role === 'owner' && tab('/staff', 'Staff')}{tab('/settings', 'Settings')}</nav>
       </header>
       <main>{children}</main>
+      <AlertToast toast={toast} onClose={closeToast} />
     </>
   );
 }
@@ -87,6 +95,7 @@ function App() {
         <Route path="/admin/staff" element={<Shell><Staff /></Shell>} />
         <Route path="/admin/catalogue" element={<Shell><Catalogue /></Shell>} />
         <Route path="/admin/website" element={<Shell><WebsiteAdmin /></Shell>} />
+        <Route path="/admin/settings" element={<Shell><Settings /></Shell>} />
         <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

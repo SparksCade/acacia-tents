@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { Booking, Client, Item, Package, Payment, Photo, Staff, User } from '../models/index.js';
+import { Booking, Client, Counter, Expense, Item, Package, Payment, Photo, Setting, Staff, User } from '../models/index.js';
+import { getBusiness, markBackup, saveBusiness } from '../services/settings.js';
+import { smsConfigured } from '../services/notify.js';
 import { allow, requireAuth, wrap } from '../middleware/auth.js';
 import { HOLDING, freeQty } from '../lib/availability.js';
 import { addDays, isDay, today } from '../lib/dates.js';
@@ -9,12 +11,44 @@ import { overlapping, summary } from '../services/bookings.js';
 
 // ---------- auth ----------
 export const auth = Router();
+// Lock a phone (and the device's address) for 15 minutes after 5 wrong passwords in 15 minutes.
+const fails = new Map();
+const WINDOW = 15 * 60 * 1000;
+function lockedFor(key) {
+  const f = fails.get(key);
+  if (!f) return 0;
+  if (Date.now() - f.first > WINDOW) { fails.delete(key); return 0; }
+  return f.count >= 5 ? Math.ceil((f.first + WINDOW - Date.now()) / 60000) : 0;
+}
+function fail(key) {
+  const f = fails.get(key);
+  if (!f || Date.now() - f.first > WINDOW) fails.set(key, { first: Date.now(), count: 1 });
+  else f.count++;
+  if (fails.size > 10000) fails.clear();
+}
 auth.post('/login', wrap(async (req, res) => {
-  const u = await User.findOne({ phone: req.body.phone, active: true });
-  if (!u || !(await bcrypt.compare(req.body.password || '', u.passwordHash)))
+  const phone = String(req.body.phone || '').trim();
+  const keys = [`p:${phone}`, `ip:${req.ip}`];
+  const wait = Math.max(...keys.map(lockedFor));
+  if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute${wait > 1 ? 's' : ''}, or ask the owner to reset your password.` });
+  const u = await User.findOne({ phone, active: true });
+  if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.passwordHash))) {
+    keys.forEach(fail);
     return res.status(401).json({ error: 'Wrong phone or password.' });
+  }
+  keys.forEach((k) => fails.delete(k));
   const token = jwt.sign({ id: u._id, role: u.role, name: u.name }, process.env.JWT_SECRET, { expiresIn: '12h' });
   res.json({ token, user: { id: u._id, name: u.name, role: u.role } });
+}));
+// Anyone signed in can change their own password (needs the current one).
+auth.post('/password', requireAuth, wrap(async (req, res) => {
+  const { current, next } = req.body;
+  if (!next || String(next).length < 8) return res.status(400).json({ error: 'New password needs 8 or more characters.' });
+  const u = await User.findById(req.user.id);
+  if (!u || !(await bcrypt.compare(String(current || ''), u.passwordHash))) return res.status(400).json({ error: 'Your current password is not right.' });
+  u.passwordHash = await bcrypt.hash(String(next), 10);
+  await u.save();
+  res.json({ ok: true });
 }));
 auth.get('/me', requireAuth, (req, res) => res.json(req.user));
 
@@ -89,9 +123,26 @@ items.patch('/:id', allow('store'), wrap(async (req, res) => {
 
 export const packages = Router();
 packages.get('/', wrap(async (req, res) => res.json(await Package.find(req.query.all ? {} : { active: true }).populate('items.item').lean())));
-packages.post('/', allow(), wrap(async (req, res) => res.status(201).json(await Package.create(req.body))));
+async function cleanPackageItems(list) {
+  if (!Array.isArray(list)) throw Object.assign(new Error('Package items must be a list.'), { status: 400 });
+  const rows = list.filter((x) => x && x.item).slice(0, 40).map((x) => ({ item: String(x.item?._id ?? x.item), qty: Math.round(Number(x.qty)), perGuest: Boolean(x.perGuest) }));
+  if (rows.some((x) => !(x.qty > 0 && x.qty <= 5000))) throw Object.assign(new Error('Each quantity must be between 1 and 5000.'), { status: 400 });
+  const ids = [...new Set(rows.map((x) => x.item))];
+  if (ids.some((id) => !/^[a-f0-9]{24}$/.test(id)) || (await Item.countDocuments({ _id: { $in: ids } })) !== ids.length) throw Object.assign(new Error('Unknown item in package.'), { status: 400 });
+  if (new Set(rows.map((x) => x.item)).size !== rows.length) throw Object.assign(new Error('An item is listed twice. Combine the quantities.'), { status: 400 });
+  return rows;
+}
+packages.post('/', allow(), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'Give the package a name.' });
+  if (await Package.exists({ name })) return res.status(409).json({ error: 'A package with that name already exists.' });
+  const p = await Package.create({ name, description: String(req.body.description || '').slice(0, 400), items: await cleanPackageItems(req.body.items || []), showOnline: false });
+  res.status(201).json(await p.populate('items.item'));
+}));
 packages.patch('/:id', allow(), wrap(async (req, res) => {
   const body = Object.fromEntries(['name', 'description', 'photo', 'showOnline', 'active', 'items'].filter((k) => k in req.body).map((k) => [k, req.body[k]]));
+  if ('items' in body) body.items = await cleanPackageItems(body.items);
+  if ('name' in body) { body.name = String(body.name).trim().slice(0, 80); if (!body.name) return res.status(400).json({ error: 'Give the package a name.' }); }
   const p = await Package.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true }).populate('items.item');
   if (!p) return res.status(404).json({ error: 'Package not found.' });
   res.json(p);
@@ -205,3 +256,40 @@ dashboard.get('/', wrap(async (_req, res) => {
 function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+// ---------- settings (owner) ----------
+export const settings = Router();
+settings.get('/', wrap(async (_req, res) => res.json({ ...(await getBusiness()), smsAlerts: smsConfigured() })));
+settings.put('/', allow(), wrap(async (req, res) => res.json(await saveBusiness(req.body || {}))));
+
+// ---------- alerts: website requests since a time (polled by the staff app) ----------
+export const alerts = Router();
+alerts.get('/', wrap(async (req, res) => {
+  const since = new Date(req.query.since || 0);
+  const q = { source: 'Website', createdAt: { $gt: isNaN(since) ? new Date(0) : since } };
+  const [count, latest] = await Promise.all([
+    Booking.countDocuments(q),
+    Booking.find(q).sort({ createdAt: -1 }).limit(5).populate('client', 'name').select('number createdAt eventType from client').lean()
+  ]);
+  res.json({ count, latest, now: new Date() });
+}));
+
+// ---------- backup (owner): everything in one file ----------
+export const backup = Router();
+backup.get('/', allow(), wrap(async (req, res) => {
+  const withPhotos = req.query.photos === '1';
+  const [users, staffList, items, packs, clientList, bookings, pays, expenses, counters, settingDocs, photosList] = await Promise.all([
+    User.find().lean(), Staff.find().lean(), Item.find().lean(), Package.find().lean(), Client.find().lean(),
+    Booking.find().lean(), Payment.find().lean(), Expense.find().lean(), Counter.find().lean(), Setting.find().lean(),
+    withPhotos ? Photo.find().lean() : Photo.find().select('-data').lean()
+  ]);
+  const photosOut = photosList.map((p) => (p.data ? { ...p, data: Buffer.from(p.data.buffer ?? p.data).toString('base64') } : p));
+  await markBackup();
+  const stamp = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="acacia-backup-${stamp}${withPhotos ? '-with-photos' : ''}.json"`);
+  res.send(JSON.stringify({
+    app: 'acacia-tents', version: 1, exportedAt: new Date(), withPhotos,
+    collections: { users, staff: staffList, items, packages: packs, clients: clientList, bookings, payments: pays, expenses, counters, settings: settingDocs, photos: photosOut }
+  }));
+}));

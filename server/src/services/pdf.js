@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { BUSINESS } from '../config/business.js';
+import { BUSINESS as DEFAULTS } from '../config/business.js';
 import { daysBetween, parseDay } from '../lib/dates.js';
 import { lineTotal } from '../lib/pricing.js';
 
@@ -25,7 +25,8 @@ export const DOC_TYPES = {
  * Streams a branded A4 PDF for a booking.
  * b: booking with client populated; money: summary(); payments: [{ amount, method, reference, receivedOn }]
  */
-export function bookingPdf(res, { b, money, payments = [], type = 'quote', quoteUrl }) {
+export function bookingPdf(res, { b, money, payments = [], type = 'quote', quoteUrl, biz = DEFAULTS }) {
+  const BUSINESS = biz;
   const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `${DOC_TYPES[type]} ${b.number}`, Author: BUSINESS.name } });
   doc.pipe(res);
   const W = doc.page.width - 96;

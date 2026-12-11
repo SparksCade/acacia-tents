@@ -3,7 +3,7 @@ import { Booking, Client, nextBookingNumber } from '../models/index.js';
 import { allow, wrap } from '../middleware/auth.js';
 import { buildLines, conflictsFor, defaultDocType, ensureShareToken, overlapping, paidFor, paymentsFor, summary } from '../services/bookings.js';
 import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
-import { BUSINESS } from '../config/business.js';
+import { getBusiness } from '../services/settings.js';
 import { crewClashes } from '../lib/availability.js';
 import { Staff } from '../models/index.js';
 import { checkTransition } from '../lib/workflow.js';
@@ -156,7 +156,8 @@ r.post('/:id/share', allow('booking'), wrap(async (req, res) => {
   const b = await Booking.findById(req.params.id);
   if (!b) return res.status(404).json({ error: 'Booking not found.' });
   const token = await ensureShareToken(b);
-  res.json({ token, url: `${BUSINESS.publicUrl}/q/${token}` });
+  const biz = await getBusiness();
+  res.json({ token, url: `${biz.publicUrl}/q/${token}` });
 }));
 
 // Branded PDF: ?type=quote|confirmation|receipt (defaults by status).
@@ -165,10 +166,10 @@ r.get('/:id/pdf', wrap(async (req, res) => {
   if (!b) return res.status(404).json({ error: 'Booking not found.' });
   const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
   const token = await ensureShareToken(b);
-  const [money, payments] = await Promise.all([summary(b), paymentsFor(b._id)]);
+  const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, quoteUrl: type === 'quote' ? `${BUSINESS.publicUrl}/q/${token}` : null });
+  bookingPdf(res, { b, money, payments, type, biz, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${token}` : null });
 }));
 
 function pick(body) {

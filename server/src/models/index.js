@@ -163,6 +163,18 @@ const photoSchema = new Schema(
 
 const counterSchema = new Schema({ _id: String, seq: Number });
 
+// One document, _id 'business': details the owner edits on the Settings screen.
+const settingSchema = new Schema(
+  {
+    _id: String,
+    name: String, tagline: String, location: String, whatsapp: String, mpesa: String, tiktok: String, facebook: String,
+    phones: [String],
+    terms: [String],
+    lastBackupAt: Date
+  },
+  { timestamps: true }
+);
+
 export const User = model('User', userSchema);
 export const Staff = model('Staff', staffSchema);
 export const Item = model('Item', itemSchema);
@@ -173,6 +185,7 @@ export const Payment = model('Payment', paymentSchema);
 export const Expense = model('Expense', expenseSchema);
 export const Counter = model('Counter', counterSchema);
 export const Photo = model('Photo', photoSchema);
+export const Setting = model('Setting', settingSchema);
 
 export async function nextBookingNumber() {
   const c = await Counter.findByIdAndUpdate('booking', { $inc: { seq: 1 } }, { new: true, upsert: true });

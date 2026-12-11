@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { niceDay, Site, waLink } from './site.jsx';
+import { niceDay, Site, useEventList, waLink } from './site.jsx';
 
 const kes = (n) => `KES ${Math.round(n || 0).toLocaleString('en-KE')}`;
 
 /** The client's private quote page: view, download PDF, accept. */
 export default function QuotePage() {
   const { token } = useParams();
+  useEventList(); // re-render when the business details load
   const [q, setQ] = useState(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');

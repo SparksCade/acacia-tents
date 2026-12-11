@@ -8,10 +8,13 @@ export default function WebsiteAdmin() {
   const [packs, setPacks] = useState([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
+  const [items, setItems] = useState([]);
+  const [editing, setEditing] = useState(null); // package id being edited, or 'new'
 
   const load = useCallback(() => {
     api('/photos').then(setPhotos).catch((e) => setMsg(e.message));
     api('/packages?all=1').then(setPacks).catch((e) => setMsg(e.message));
+    api('/items?all=1').then(setItems).catch(() => {});
   }, []);
   useEffect(() => { if (owner) load(); }, [owner, load]);
   if (!owner) return <p className="mute">Only the owner can change the website.</p>;
@@ -76,7 +79,9 @@ export default function WebsiteAdmin() {
       </section>
 
       <section className="card" style={{ marginTop: 14 }}>
-        <h3>Packages on the website</h3>
+        <div className="head"><h3>Packages</h3><button className="btn pri" onClick={() => setEditing('new')}>New package</button></div>
+        <p className="mute" style={{ marginTop: 4 }}>Packages are used in the quote builder and, when shown, on the website. A new package starts hidden from the website.</p>
+        {editing === 'new' && <PackageEditor items={items} onCancel={() => setEditing(null)} onSaved={(m) => { setEditing(null); setMsg(m); load(); }} />}
         <div className="scroll"><table className="stack cat"><thead><tr><th>Photo</th><th>Package</th><th>Includes</th><th>Show</th></tr></thead><tbody>
           {packs.map((p) => (
             <tr key={p._id}>
@@ -85,12 +90,64 @@ export default function WebsiteAdmin() {
                 <input aria-label="Package name" defaultValue={p.name} onBlur={(e) => e.target.value.trim() && e.target.value !== p.name && patchPack(p, { name: e.target.value.trim() }, 'Name saved.')} />
                 <input aria-label={`Description for ${p.name}`} placeholder="One line for clients, e.g. Everything for a 300-guest aroos" defaultValue={p.description || ''} maxLength={400} style={{ marginTop: 6, fontSize: 14, minHeight: 36 }} onBlur={(e) => e.target.value !== (p.description || '') && patchPack(p, { description: e.target.value }, 'Description saved.')} />
               </td>
-              <td className="mute" style={{ fontSize: 14 }}>{p.items.filter((x) => x.item).map((x) => `${x.perGuest ? 'per guest' : x.qty + ' x'} ${x.item.name}`).join(', ')}</td>
+              <td className="mute" style={{ fontSize: 14 }}>
+                {editing === p._id
+                  ? <PackageEditor pack={p} items={items} onCancel={() => setEditing(null)} onSaved={(m) => { setEditing(null); setMsg(m); load(); }} />
+                  : <>{p.items.filter((x) => x.item).map((x) => `${x.perGuest ? `${x.qty > 1 ? x.qty + ' ' : ''}per guest` : x.qty + ' x'} ${x.item.name}`).join(', ')}<div><button className="btn sm" style={{ marginTop: 6 }} onClick={() => setEditing(p._id)}>Edit contents</button></div></>}
+              </td>
               <td><label style={{ display: 'flex', gap: 6, alignItems: 'center', margin: 0, color: 'var(--ink)' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={p.showOnline !== false} onChange={(e) => patchPack(p, { showOnline: e.target.checked }, `${p.name} ${e.target.checked ? 'shown' : 'hidden'}.`)} />Show</label></td>
             </tr>
           ))}
         </tbody></table></div>
       </section>
     </>
+  );
+}
+
+// Edit which items a package holds. "Per guest" multiplies the quantity by the number of guests (chairs, meals).
+function PackageEditor({ pack, items, onCancel, onSaved }) {
+  const [name, setName] = useState(pack?.name || '');
+  const [rows, setRows] = useState(() => (pack?.items || []).filter((x) => x.item).map((x) => ({ item: x.item._id, qty: x.qty, perGuest: Boolean(x.perGuest) })));
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const byId = Object.fromEntries(items.map((i) => [i._id, i]));
+  const cats = [...new Set(items.filter((i) => i.active).map((i) => i.category))];
+  const upd = (i, patch) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  function add(id) {
+    if (!id) return;
+    if (rows.some((r) => r.item === id)) return setErr('That item is already in the package. Change its quantity instead.');
+    setErr('');
+    setRows((r) => [...r, { item: id, qty: 1, perGuest: Boolean(byId[id]?.perGuest) }]);
+  }
+  async function save() {
+    setBusy(true); setErr('');
+    try {
+      if (pack) await api(`/packages/${pack._id}`, { method: 'PATCH', body: { items: rows } });
+      else await api('/packages', { method: 'POST', body: { name, items: rows } });
+      onSaved(pack ? `${pack.name} updated.` : `${name} created. Turn on Show when it is ready for the website.`);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="pkg-edit">
+      {!pack && <div style={{ marginBottom: 8 }}><label htmlFor="pk-name">Package name</label><input id="pk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nikah, 150 guests" /></div>}
+      {rows.map((r, i) => (
+        <div key={r.item} className="pkg-row">
+          <span style={{ flex: '1 1 180px', color: 'var(--ink)' }}>{byId[r.item]?.name || 'Removed item'}</span>
+          <input type="number" min="1" max="5000" aria-label={`Quantity of ${byId[r.item]?.name}`} value={r.qty} onChange={(e) => upd(i, { qty: Math.max(1, Math.min(5000, +e.target.value || 1)) })} style={{ width: '5.5em', textAlign: 'right' }} />
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', margin: 0, color: 'var(--ink)', fontSize: 14 }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={r.perGuest} onChange={(e) => upd(i, { perGuest: e.target.checked })} />per guest</label>
+          <button className="btn sm" onClick={() => setRows((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${byId[r.item]?.name}`}>Remove</button>
+        </div>
+      ))}
+      {!rows.length && <p style={{ margin: '4px 0' }}>No items yet.</p>}
+      <div style={{ marginTop: 8 }}>
+        <label htmlFor={`pk-add-${pack?._id || 'new'}`}>Add item</label>
+        <select id={`pk-add-${pack?._id || 'new'}`} value="" onChange={(e) => add(e.target.value)}>
+          <option value="">Choose…</option>
+          {cats.map((c) => <optgroup key={c} label={c}>{items.filter((i) => i.active && i.category === c).map((i) => <option key={i._id} value={i._id}>{i.name}</option>)}</optgroup>)}
+        </select>
+      </div>
+      {err && <p className="no" style={{ fontSize: 14 }}>{err}</p>}
+      <div className="chips"><button className="btn sm pri" disabled={busy || (!pack && !name.trim())} onClick={save}>{busy ? 'Saving…' : 'Save package'}</button><button className="btn sm" onClick={onCancel}>Cancel</button></div>
+    </div>
   );
 }

@@ -7,17 +7,20 @@ import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
 import { checkTransition } from '../lib/workflow.js';
 import { lineTotal, RULES, totals } from '../lib/pricing.js';
 import { addDays, isDay, today } from '../lib/dates.js';
-import { BUSINESS } from '../config/business.js';
+import { getBusiness } from '../services/settings.js';
+import { sendSms } from '../services/notify.js';
 
 // Routes anyone can call, without signing in. Never return staff-only data here.
 const r = Router();
+
+async function publicBiz() { const { lastBackupAt, ...biz } = await getBusiness(); return biz; }
 
 async function byToken(token) {
   if (!token || token.length < 20) return null;
   return Booking.findOne({ shareToken: token }).populate('client', 'name phone organisation');
 }
 
-r.get('/business', (_req, res) => res.json(BUSINESS));
+r.get('/business', wrap(async (_req, res) => { const { lastBackupAt, ...biz } = await getBusiness(); res.json(biz); }));
 
 r.get('/quotes/:token', wrap(async (req, res) => {
   const b = await byToken(req.params.token);
@@ -34,7 +37,7 @@ r.get('/quotes/:token', wrap(async (req, res) => {
     money: { items: money.items, transport: money.transport, discount: money.discount, damage: money.damage, total: money.total, deposit: money.deposit, paid: money.paid, balance: money.balance },
     canAccept: b.status === 'quoted',
     acceptedOnlineAt: b.acceptedOnlineAt,
-    business: BUSINESS
+    business: await publicBiz()
   });
 }));
 
@@ -42,10 +45,10 @@ r.get('/quotes/:token/pdf', wrap(async (req, res) => {
   const b = await byToken(req.params.token);
   if (!b) return res.status(404).json({ error: 'This quote link is not valid.' });
   const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
-  const [money, payments] = await Promise.all([summary(b), paymentsFor(b._id)]);
+  const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, quoteUrl: type === 'quote' ? `${BUSINESS.publicUrl}/q/${req.params.token}` : null });
+  bookingPdf(res, { b, money, payments, type, biz, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${req.params.token}` : null });
 }));
 
 // The client accepts the quote: items are held for RULES.holdDays, staff confirm on deposit.
@@ -169,6 +172,8 @@ r.post('/requests', wrap(async (req, res) => {
     history: [{ at: new Date(), to: 'created', note: 'website request' }]
   });
   res.status(201).json({ number: booking.number });
+  // Alert the owner by SMS if configured; never delays or fails the client's request.
+  sendSms(`New website request ${booking.number}: ${name}, ${phone}. ${booking.eventType} on ${b.from}, ${guests} guests.${booking.look ? ` Look: ${booking.look}.` : ''} Open the staff app to quote.`).catch(() => {});
 }));
 
 export default r;
