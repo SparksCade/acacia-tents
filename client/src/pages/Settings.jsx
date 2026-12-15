@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, apiBlob, getSession } from '../api.js';
 import { photoUrl, uploadPhoto } from '../photo.js';
+import { Logo } from '../public/art.jsx';
 
 const DAY = 864e5;
 export const backupAge = (at) => (at ? Math.floor((Date.now() - new Date(at)) / DAY) : null);
@@ -150,18 +151,18 @@ function LogoCard() {
     } catch (x) { setMsg(x.message); } finally { setBusy(false); }
   }
   async function remove() {
-    try { await api('/settings', { method: 'PUT', body: { logo: '' } }); setLogo(''); setMsg('Logo removed. The acacia mark is used instead.'); } catch (x) { setMsg(x.message); }
+    try { await api('/settings', { method: 'PUT', body: { logo: '' } }); setLogo(''); setMsg('Logo removed. The Acacia tree-and-tent logo is used instead.'); } catch (x) { setMsg(x.message); }
   }
   return (
     <section className="card">
       <h3>Logo</h3>
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div className="logo-tile">{logo ? <img src={photoUrl(logo)} alt="Business logo" /> : <svg viewBox="0 0 32 32" aria-label="Acacia mark (default)"><path d="M3 13c4-4 10-5 13-5s9 1 13 5c-4 1-8 1-13 1S7 14 3 13z" fill="#f2b705" /><path d="M16 14v12" stroke="#f2b705" strokeWidth="2.2" strokeLinecap="round" /><path d="M8 28h16" stroke="#cfe3d7" strokeWidth="2" strokeLinecap="round" /></svg>}</div>
+        <div className="logo-tile">{logo ? <img src={photoUrl(logo)} alt="Business logo" /> : <Logo size={62} />}</div>
         <div style={{ flex: '1 1 220px' }}>
-          <p className="mute" style={{ margin: '0 0 8px' }}>{logo ? 'Your logo.' : 'No logo uploaded yet: the acacia mark is used.'} Best: a square PNG with a transparent background, at least 400 × 400 px.</p>
+          <p className="mute" style={{ margin: '0 0 8px' }}>{logo ? 'Your logo.' : 'Using the Acacia tree-and-tent logo. Upload a different one only if the business has its own.'} Best: a square PNG with a transparent background, at least 400 × 400 px.</p>
           <div className="chips" style={{ margin: 0 }}>
             <label className="btn pri" style={{ position: 'relative' }}>{busy ? 'Uploading…' : logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} disabled={busy} aria-label="Upload logo" style={{ position: 'absolute', inset: 0, opacity: 0 }} /></label>
-            {logo && <button className="btn" onClick={remove}>Use acacia mark</button>}
+            {logo && <button className="btn" onClick={remove}>Use the Acacia logo</button>}
           </div>
         </div>
       </div>

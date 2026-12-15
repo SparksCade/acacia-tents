@@ -29,6 +29,11 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - **New-request alerts**: the staff app checks every minute and shows a badge on Today, a sound and a pop-up. Optional SMS through Africa's Talking: set `AT_USERNAME`, `AT_API_KEY` and `ALERT_PHONES` (comma-separated) in Render; `AT_SENDER_ID` if you have one
 - **Packages**: owner creates packages and edits their contents (quantity, or per guest) on the Website screen
 
+### Brand
+
+- Logo: an acacia tree spreading over two pagoda tents with a gold scalloped valance. Files in `client/public/brand/` (SVG mark, 512 px PNG, horizontal light and dark). Colours: acacia green `#0f3f2e`, gold `#f2b705`, white, sage `#5c9e79`. Type: Inter Tight 700 + Inter
+- The same mark is drawn into every PDF, the website and staff headers, icons and the link-preview image. An uploaded logo in Settings replaces it
+
 ## What works now (Phase 1 core)
 
 - Staff sign-in with roles: owner, booking, store, crew_lead, catering, accountant

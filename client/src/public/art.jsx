@@ -1,11 +1,25 @@
 // Drawn pictures used until the owner uploads real photos. No external images.
 
-export function Logo() {
+/** Acacia Tents & Events mark: an acacia tree spreading over two pagoda tents. */
+export function Logo({ size }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M3 13c4-4 10-5 13-5s9 1 13 5c-4 1-8 1-13 1S7 14 3 13z" fill="#f2b705" />
-      <path d="M16 14v12" stroke="#f2b705" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M8 28h16" stroke="#cfe3d7" strokeWidth="2" strokeLinecap="round" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" width={size} height={size}>
+      <rect width="64" height="64" rx="14" fill="#0f3f2e" />
+      <g fill="#f2b705">
+       <path d="M5.5 18.6c3.4-3.3 10.2-5 16.8-5.2 3-2.3 7.7-3.4 12-3.2 4.9.2 8.6 1.7 10.2 3.7 5.1.4 9.4 1.9 11 4-3.1 1.5-10.2 2.3-18.3 2.3-4.7.2-9.6.2-14.3 0-7.7-.3-13.9-.8-17.4-1.6z"/>
+       <path d="M30.2 20.3c.5 2.7.5 8 .2 20h3.4c-.6-12-.5-17.3.2-19.7 1.9-.4 3.7-1 5.2-1.8l-1-.5c-1.4.5-3 .9-4.6 1.2z"/>
+       <path d="M30.7 23.5c-1.9-.7-3.9-1.8-5.4-3h1.6c1.2.9 2.7 1.7 4.1 2.2z"/>
+      </g>
+      <path d="M22 31c1 3.4 3.8 7.6 8 9.8H14c4.2-2.2 7-6.4 8-9.8z" fill="#ffffff"/>
+      <path d="M42 28.6c1.2 3.8 4.4 8.6 9.2 11.6H32.8c4.8-3 8-7.8 9.2-11.6z" fill="#ffffff"/>
+      <path d="M42 28.6c1.2 3.8 4.4 8.6 9.2 11.6H42z" fill="#e6e0d0"/>
+      <path d="M22 31c1 3.4 3.8 7.6 8 9.8h-8z" fill="#e6e0d0"/>
+      <circle cx="22" cy="30.4" r=".9" fill="#f2b705"/><circle cx="42" cy="28" r=".9" fill="#f2b705"/>
+      <rect x="15" y="40" width="35" height="14" fill="#ffffff"/>
+      <path d="M15 41.2q1.46 2.2 2.92 0t2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0 2.92 0" fill="none" stroke="#f2b705" strokeWidth="1.1" strokeLinejoin="round"/>
+      <path d="M28.6 54v-9.4h7.6V54z" fill="#0f3f2e"/>
+      <path d="M28.6 42.2c.4 3.4 1.4 6 2.6 7.6-1.3.6-2.2 2.4-2.6 4.2zM36.2 42.2c-.4 3.4-1.4 6-2.6 7.6 1.3.6 2.2 2.4 2.6 4.2z" fill="#f2b705"/>
+      <path d="M8 55.4h48" stroke="#5c9e79" strokeWidth="1.8" strokeLinecap="round"/>
     </svg>
   );
 }

@@ -41,7 +41,7 @@ export function bookingPdf(res, { b, money, payments = [], type = 'quote', quote
     doc.roundedRect(L, 20, 64, 64, 10).fill('#ffffff');
     try { doc.image(logo, L + 6, 26, { fit: [52, 52], align: 'center', valign: 'center' }); } catch { /* unreadable image: leave the tile */ }
   } else {
-    drawMark(doc, L, 22, 60);
+    drawMark(doc, L - 2, 18, 68);
   }
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(19).text(BUSINESS.name, TX, 28, { width: W * 0.72 - 76, lineBreak: false, ellipsis: true });
   doc.font('Helvetica').fontSize(9.5).fillColor('#cfe3d7').text(BUSINESS.location, TX, 54, { width: W * 0.72 - 76 });
@@ -157,12 +157,27 @@ export function bookingPdf(res, { b, money, payments = [], type = 'quote', quote
   doc.end();
 }
 
-/** The acacia mark: flat-topped canopy, trunk and ground line, in gold. Matches the website logo. */
+/** The Acacia Tents & Events logo (acacia tree over two pagoda tents), drawn as vectors. Same shapes as brand/acacia-logo-mark.svg. */
 function drawMark(doc, x, y, size) {
-  const k = size / 32;
-  doc.save().translate(x, y).scale(k);
-  doc.path('M3 13 C7 9 13 8 16 8 S25 9 29 13 C25 14 21 14 16 14 S7 14 3 13 Z').fill(GOLD);
-  doc.moveTo(16, 14).lineTo(16, 26).lineWidth(2.2).lineCap('round').stroke(GOLD);
-  doc.moveTo(8, 28).lineTo(24, 28).lineWidth(2).lineCap('round').stroke('#cfe3d7');
+  const WHITE = '#ffffff';
+  const SHADE = '#e6e0d0';
+  doc.save().translate(x, y).scale(size / 64);
+  doc.path('M5.5 18.6c3.4-3.3 10.2-5 16.8-5.2 3-2.3 7.7-3.4 12-3.2 4.9.2 8.6 1.7 10.2 3.7 5.1.4 9.4 1.9 11 4-3.1 1.5-10.2 2.3-18.3 2.3-4.7.2-9.6.2-14.3 0-7.7-.3-13.9-.8-17.4-1.6z').fill(GOLD);
+  doc.path('M30.2 20.3c.5 2.7.5 8 .2 20h3.4c-.6-12-.5-17.3.2-19.7 1.9-.4 3.7-1 5.2-1.8l-1-.5c-1.4.5-3 .9-4.6 1.2z').fill(GOLD);
+  doc.path('M30.7 23.5c-1.9-.7-3.9-1.8-5.4-3h1.6c1.2.9 2.7 1.7 4.1 2.2z').fill(GOLD);
+  doc.path('M22 31c1 3.4 3.8 7.6 8 9.8H14c4.2-2.2 7-6.4 8-9.8z').fill(WHITE);
+  doc.path('M42 28.6c1.2 3.8 4.4 8.6 9.2 11.6H32.8c4.8-3 8-7.8 9.2-11.6z').fill(WHITE);
+  doc.path('M42 28.6c1.2 3.8 4.4 8.6 9.2 11.6H42z').fill(SHADE);
+  doc.path('M22 31c1 3.4 3.8 7.6 8 9.8h-8z').fill(SHADE);
+  doc.circle(22, 30.4, 0.9).fill(GOLD);
+  doc.circle(42, 28, 0.9).fill(GOLD);
+  doc.rect(15, 40, 35, 14).fill(WHITE);
+  // gold scalloped valance
+  let v = 'M15 41.2';
+  for (let i = 0; i < 12; i++) v += ` q1.46 2.2 2.92 0`;
+  doc.path(v).lineWidth(1.1).lineJoin('round').stroke(GOLD);
+  doc.path('M28.6 54v-9.4h7.6V54z').fill(GREEN);
+  doc.path('M28.6 42.2c.4 3.4 1.4 6 2.6 7.6-1.3.6-2.2 2.4-2.6 4.2zM36.2 42.2c-.4 3.4-1.4 6-2.6 7.6 1.3.6 2.2 2.4 2.6 4.2z').fill(GOLD);
+  doc.moveTo(8, 55.4).lineTo(56, 55.4).lineWidth(1.8).lineCap('round').stroke('#5c9e79');
   doc.restore();
 }

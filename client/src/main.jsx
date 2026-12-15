@@ -16,6 +16,7 @@ import Settings from './pages/Settings.jsx';
 import { AlertToast, useRequestAlerts } from './alerts.jsx';
 import { EventListProvider, setIcon } from './public/site.jsx';
 import Home from './public/Home.jsx';
+import { Logo } from './public/art.jsx';
 import Hire from './public/Hire.jsx';
 import Request, { Sent } from './public/Request.jsx';
 import QuotePage from './public/QuotePage.jsx';
@@ -36,7 +37,7 @@ function Login() {
   }
   return (
     <form className="card login" onSubmit={submit}>
-      <h2>Acacia Tents &amp; Events</h2>
+      <div className="brandrow" style={{ marginBottom: 6 }}><Logo size={44} /><h2>Acacia Tents &amp; Events</h2></div>
       <p className="mute">Staff sign in</p>
       <label htmlFor="phone">Phone</label>
       <input id="phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="username" />
@@ -63,7 +64,7 @@ function ShellInner({ s, children }) {
     <>
       <header className="top">
         <div className="brand">
-          <div className="brandrow">{logo && <img className="brandimg" src={`/api/public/photos/${logo}`} alt="" />}<div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div></div>
+          <div className="brandrow">{logo ? <img className="brandimg" src={`/api/public/photos/${logo}`} alt="" /> : <span className="brandimg mark"><Logo size={40} /></span>}<div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div></div>
           <div className="who">{s.user.name} ({s.user.role})<button onClick={() => { setSession(null); location.href = '/admin/login'; }}>Sign out</button></div>
         </div>
         <nav className="nav"><NavLink to="/admin" end className={({ isActive }) => (isActive ? 'on' : '')}>Today{count > 0 && <span className="badge" aria-label={`${count} new website requests`}>{count}</span>}</NavLink>{tab('/calendar', 'Calendar')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}{['owner', 'store'].includes(s.user.role) && tab('/catalogue', 'Prices & stock')}{s.user.role === 'owner' && tab('/website', 'Website')}{s.user.role === 'owner' && tab('/staff', 'Staff')}{tab('/settings', 'Settings')}</nav>
