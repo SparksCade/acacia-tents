@@ -8,6 +8,7 @@ const LEAF = '#2f7d4f';
 const INK = '#12201a';
 const MUTE = '#5b6b63';
 const LINE = '#dfe7e2';
+const GOLD = '#f2b705';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -25,18 +26,27 @@ export const DOC_TYPES = {
  * Streams a branded A4 PDF for a booking.
  * b: booking with client populated; money: summary(); payments: [{ amount, method, reference, receivedOn }]
  */
-export function bookingPdf(res, { b, money, payments = [], type = 'quote', quoteUrl, biz = DEFAULTS }) {
+export function bookingPdf(res, { b, money, payments = [], type = 'quote', quoteUrl, biz = DEFAULTS, logo = null }) {
   const BUSINESS = biz;
   const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `${DOC_TYPES[type]} ${b.number}`, Author: BUSINESS.name } });
   doc.pipe(res);
   const W = doc.page.width - 96;
   const L = 48;
 
-  // Header band
+  // Header band: logo (uploaded, on a white tile) or the drawn acacia mark, then name and contacts
   doc.rect(0, 0, doc.page.width, 104).fill(GREEN);
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(20).text(BUSINESS.name, L, 30);
-  doc.font('Helvetica').fontSize(10).fillColor('#cfe3d7').text(`${BUSINESS.location}  ·  ${BUSINESS.phones.join(' / ')}`, L, 58);
-  doc.text(BUSINESS.tagline, L, 73);
+  doc.rect(0, 104, doc.page.width, 3).fill(GOLD);
+  const TX = L + 76;
+  if (logo) {
+    doc.roundedRect(L, 20, 64, 64, 10).fill('#ffffff');
+    try { doc.image(logo, L + 6, 26, { fit: [52, 52], align: 'center', valign: 'center' }); } catch { /* unreadable image: leave the tile */ }
+  } else {
+    drawMark(doc, L, 22, 60);
+  }
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(19).text(BUSINESS.name, TX, 28, { width: W * 0.72 - 76, lineBreak: false, ellipsis: true });
+  doc.font('Helvetica').fontSize(9.5).fillColor('#cfe3d7').text(BUSINESS.location, TX, 54, { width: W * 0.72 - 76 });
+  doc.text(BUSINESS.phones.join(' / '), TX, 67, { width: W * 0.72 - 76 });
+  doc.fillColor(GOLD).text(BUSINESS.tagline || '', TX, 80, { width: W * 0.72 - 76 });
   doc.font('Helvetica-Bold').fontSize(13).fillColor('#ffffff').text(DOC_TYPES[type].toUpperCase(), L, 34, { width: W, align: 'right' });
   doc.font('Helvetica').fontSize(10).fillColor('#cfe3d7').text(`${b.number}  ·  ${stamp()}`, L, 54, { width: W, align: 'right' });
 
@@ -145,4 +155,14 @@ export function bookingPdf(res, { b, money, payments = [], type = 'quote', quote
   doc.page.margins.bottom = 0; // footer sits in the margin without forcing a new page
   doc.fontSize(8.5).fillColor(MUTE).text(`${BUSINESS.name}  ·  ${BUSINESS.phones.join(' / ')}  ·  Thank you for your business.`, L, doc.page.height - 40, { width: W, align: 'center', lineBreak: false });
   doc.end();
+}
+
+/** The acacia mark: flat-topped canopy, trunk and ground line, in gold. Matches the website logo. */
+function drawMark(doc, x, y, size) {
+  const k = size / 32;
+  doc.save().translate(x, y).scale(k);
+  doc.path('M3 13 C7 9 13 8 16 8 S25 9 29 13 C25 14 21 14 16 14 S7 14 3 13 Z').fill(GOLD);
+  doc.moveTo(16, 14).lineTo(16, 26).lineWidth(2.2).lineCap('round').stroke(GOLD);
+  doc.moveTo(8, 28).lineTo(24, 28).lineWidth(2).lineCap('round').stroke('#cfe3d7');
+  doc.restore();
 }

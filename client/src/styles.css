@@ -101,3 +101,8 @@ a.ev{text-decoration:none}
 .remind{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--sun);background:light-dark(#fff8e1,#2a230b);border-radius:12px;padding:10px 14px;margin:12px 0}
 .pkg-edit{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--bg)}
 .pkg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.logo-tile{width:88px;height:88px;border-radius:14px;background:#0f3f2e;display:grid;place-items:center;overflow:hidden;flex:none}
+.logo-tile img{width:100%;height:100%;object-fit:contain;background:#fff}
+.logo-tile svg{width:62px;height:62px}
+.brandrow{display:flex;gap:12px;align-items:center}
+.brandimg{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;flex:none}

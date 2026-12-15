@@ -170,6 +170,7 @@ const settingSchema = new Schema(
     name: String, tagline: String, location: String, whatsapp: String, mpesa: String, tiktok: String, facebook: String,
     phones: [String],
     terms: [String],
+    logo: String, // Photo id of the uploaded logo
     lastBackupAt: Date
   },
   { timestamps: true }

@@ -128,3 +128,4 @@
 .pub .chosenlook img{width:64px;height:64px;object-fit:cover;border-radius:8px}
 @media(max-width:760px){.pub .herogrid{grid-template-columns:1fr}.pub .hero .wrap.herogrid{position:static}.pub .reel{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;z-index:0}.pub .hero .shade{z-index:1}.pub .herogrid>div{position:relative;z-index:2}.pub .hero .blurbg{display:none}}
 @media(max-width:600px){.pub .trust img{width:64px;height:64px}.pub .trust p{font-size:14px}}
+.pub .logo .brandimg{width:34px;height:34px;padding:2px}

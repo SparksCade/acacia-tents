@@ -7,7 +7,7 @@ import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
 import { checkTransition } from '../lib/workflow.js';
 import { lineTotal, RULES, totals } from '../lib/pricing.js';
 import { addDays, isDay, today } from '../lib/dates.js';
-import { getBusiness } from '../services/settings.js';
+import { getBusiness, getLogo } from '../services/settings.js';
 import { sendSms } from '../services/notify.js';
 
 // Routes anyone can call, without signing in. Never return staff-only data here.
@@ -46,9 +46,10 @@ r.get('/quotes/:token/pdf', wrap(async (req, res) => {
   if (!b) return res.status(404).json({ error: 'This quote link is not valid.' });
   const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
   const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
+  const logo = await getLogo();
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, biz, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${req.params.token}` : null });
+  bookingPdf(res, { b, money, payments, type, biz, logo, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${req.params.token}` : null });
 }));
 
 // The client accepts the quote: items are held for RULES.holdDays, staff confirm on deposit.

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import './styles.css';
@@ -14,7 +14,7 @@ import Catalogue from './pages/Catalogue.jsx';
 import WebsiteAdmin from './pages/WebsiteAdmin.jsx';
 import Settings from './pages/Settings.jsx';
 import { AlertToast, useRequestAlerts } from './alerts.jsx';
-import { EventListProvider } from './public/site.jsx';
+import { EventListProvider, setIcon } from './public/site.jsx';
 import Home from './public/Home.jsx';
 import Hire from './public/Hire.jsx';
 import Request, { Sent } from './public/Request.jsx';
@@ -56,12 +56,14 @@ function Shell({ children }) {
 
 function ShellInner({ s, children }) {
   const { count, toast, closeToast } = useRequestAlerts();
+  const [logo, setLogo] = useState(null);
+  useEffect(() => { fetch('/api/public/business').then((r) => r.json()).then((b) => { setLogo(b.logo || null); setIcon(b.logo); }).catch(() => {}); }, []);
   const tab = (to, text) => <NavLink to={`/admin${to}`} end className={({ isActive }) => (isActive ? 'on' : '')}>{text}</NavLink>;
   return (
     <>
       <header className="top">
         <div className="brand">
-          <div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div>
+          <div className="brandrow">{logo && <img className="brandimg" src={`/api/public/photos/${logo}`} alt="" />}<div><h1>Acacia Tents &amp; Events</h1><small>Garissa · bookings and hire desk</small></div></div>
           <div className="who">{s.user.name} ({s.user.role})<button onClick={() => { setSession(null); location.href = '/admin/login'; }}>Sign out</button></div>
         </div>
         <nav className="nav"><NavLink to="/admin" end className={({ isActive }) => (isActive ? 'on' : '')}>Today{count > 0 && <span className="badge" aria-label={`${count} new website requests`}>{count}</span>}</NavLink>{tab('/calendar', 'Calendar')}{tab('/bookings', 'Bookings')}{tab('/quote', 'New quote')}{tab('/stock', 'Stock')}{tab('/payments', 'Payments')}{['owner', 'store'].includes(s.user.role) && tab('/catalogue', 'Prices & stock')}{s.user.role === 'owner' && tab('/website', 'Website')}{s.user.role === 'owner' && tab('/staff', 'Staff')}{tab('/settings', 'Settings')}</nav>

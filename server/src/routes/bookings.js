@@ -3,7 +3,7 @@ import { Booking, Client, nextBookingNumber } from '../models/index.js';
 import { allow, wrap } from '../middleware/auth.js';
 import { buildLines, conflictsFor, defaultDocType, ensureShareToken, overlapping, paidFor, paymentsFor, summary } from '../services/bookings.js';
 import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
-import { getBusiness } from '../services/settings.js';
+import { getBusiness, getLogo } from '../services/settings.js';
 import { crewClashes } from '../lib/availability.js';
 import { Staff } from '../models/index.js';
 import { checkTransition } from '../lib/workflow.js';
@@ -167,9 +167,10 @@ r.get('/:id/pdf', wrap(async (req, res) => {
   const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
   const token = await ensureShareToken(b);
   const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
+  const logo = await getLogo();
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, biz, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${token}` : null });
+  bookingPdf(res, { b, money, payments, type, biz, logo, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${token}` : null });
 }));
 
 function pick(body) {

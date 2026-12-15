@@ -18,7 +18,7 @@ export function EventListProvider({ children }) {
   // Business details come from the owner's Settings; the built-in values show until they load.
   useEffect(() => {
     fetch('/api/public/business').then((r) => (r.ok ? r.json() : null)).then((b) => {
-      if (b && Array.isArray(b.phones) && b.phones.length) { Object.assign(BIZ, b); setBizVersion((v) => v + 1); }
+      if (b && Array.isArray(b.phones) && b.phones.length) { Object.assign(BIZ, b); setBizVersion((v) => v + 1); setIcon(b.logo); }
     }).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private mode */ } }, [list]);
@@ -65,7 +65,7 @@ export function Site({ children }) {
     <div className="pub">
       <header className="pbar">
         <div className="wrap">
-          <Link to="/" className="logo"><Logo />Acacia Tents &amp; Events</Link>
+          <Link to="/" className="logo">{BIZ.logo ? <img className="brandimg" src={`/api/public/photos/${BIZ.logo}`} alt="" /> : <Logo />}{BIZ.name || 'Acacia Tents & Events'}</Link>
           <nav className="links" aria-label="Main">{nav('/hire', 'Hire')}<a href="/#packages">Packages</a><a href="/#gallery">Gallery</a><a href="/#contact">Contact</a></nav>
           <Link className="cta" to="/request">My event{count > 0 && <span className="cnt" aria-label={`${count} chosen`}>{count}</span>}</Link>
         </div>
@@ -98,3 +98,15 @@ export const quietMotion = () => {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true;
   } catch { return false; }
 };
+
+/** Use the uploaded logo as the browser tab and home-screen icon. */
+export function setIcon(logo) {
+  if (!logo) return;
+  const href = `/api/public/photos/${logo}`;
+  for (const rel of ['icon', 'apple-touch-icon']) {
+    let l = document.querySelector(`link[rel="${rel}"]`);
+    if (!l) { l = document.createElement('link'); l.rel = rel; document.head.append(l); }
+    l.removeAttribute('type');
+    l.href = href;
+  }
+}

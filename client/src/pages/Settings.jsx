@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, apiBlob, getSession } from '../api.js';
+import { photoUrl, uploadPhoto } from '../photo.js';
 
 const DAY = 864e5;
 export const backupAge = (at) => (at ? Math.floor((Date.now() - new Date(at)) / DAY) : null);
@@ -10,7 +11,7 @@ export default function Settings() {
     <>
       <div className="head"><h2>Settings</h2></div>
       <div className="row g2" style={{ marginTop: 14 }}>
-        {owner && <Business />}
+        {owner && <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}><LogoCard /><Business /></div>}
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
           {owner && <Backup />}
           <MyPassword />
@@ -128,5 +129,43 @@ function MyPassword() {
       <div className="chips" style={{ marginTop: 12 }}><button className="btn pri">Change password</button></div>
       {msg && <p role="status" className="mute">{msg}</p>}
     </form>
+  );
+}
+
+function LogoCard() {
+  const [logo, setLogo] = useState(undefined);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/settings').then((d) => setLogo(d.logo || '')).catch(() => setLogo('')); }, []);
+  async function pick(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true); setMsg('');
+    try {
+      const p = await uploadPhoto(f, { caption: 'Logo', max: 600, keepPng: true });
+      const d = await api('/settings', { method: 'PUT', body: { logo: p._id } });
+      setLogo(d.logo);
+      setMsg('Logo saved. It now shows on PDFs, the website, the staff app and the browser tab.');
+    } catch (x) { setMsg(x.message); } finally { setBusy(false); }
+  }
+  async function remove() {
+    try { await api('/settings', { method: 'PUT', body: { logo: '' } }); setLogo(''); setMsg('Logo removed. The acacia mark is used instead.'); } catch (x) { setMsg(x.message); }
+  }
+  return (
+    <section className="card">
+      <h3>Logo</h3>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="logo-tile">{logo ? <img src={photoUrl(logo)} alt="Business logo" /> : <svg viewBox="0 0 32 32" aria-label="Acacia mark (default)"><path d="M3 13c4-4 10-5 13-5s9 1 13 5c-4 1-8 1-13 1S7 14 3 13z" fill="#f2b705" /><path d="M16 14v12" stroke="#f2b705" strokeWidth="2.2" strokeLinecap="round" /><path d="M8 28h16" stroke="#cfe3d7" strokeWidth="2" strokeLinecap="round" /></svg>}</div>
+        <div style={{ flex: '1 1 220px' }}>
+          <p className="mute" style={{ margin: '0 0 8px' }}>{logo ? 'Your logo.' : 'No logo uploaded yet: the acacia mark is used.'} Best: a square PNG with a transparent background, at least 400 × 400 px.</p>
+          <div className="chips" style={{ margin: 0 }}>
+            <label className="btn pri" style={{ position: 'relative' }}>{busy ? 'Uploading…' : logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} disabled={busy} aria-label="Upload logo" style={{ position: 'absolute', inset: 0, opacity: 0 }} /></label>
+            {logo && <button className="btn" onClick={remove}>Use acacia mark</button>}
+          </div>
+        </div>
+      </div>
+      {msg && <p role="status" className="mute">{msg}</p>}
+    </section>
   );
 }
