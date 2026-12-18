@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { Booking, Client, nextBookingNumber } from '../models/index.js';
 import { allow, wrap } from '../middleware/auth.js';
-import { buildLines, conflictsFor, defaultDocType, ensureShareToken, overlapping, paidFor, paymentsFor, summary } from '../services/bookings.js';
-import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
+import { buildLines, conflictsFor, defaultDocType, ensureShareToken, overlapping, paidFor, paymentsFor, qrFor, summary } from '../services/bookings.js';
+import { bookingPdf, DOC_TYPES, jobSheetPdf } from '../services/pdf.js';
 import { getBusiness, getLogo } from '../services/settings.js';
 import { crewClashes } from '../lib/availability.js';
 import { Staff } from '../models/index.js';
@@ -160,17 +160,22 @@ r.post('/:id/share', allow('booking'), wrap(async (req, res) => {
   res.json({ token, url: `${biz.publicUrl}/q/${token}` });
 }));
 
-// Branded PDF: ?type=quote|confirmation|receipt (defaults by status).
+// Branded PDF: ?type=quote|confirmation|receipt|jobsheet (defaults by status). Job sheet is staff-only.
 r.get('/:id/pdf', wrap(async (req, res) => {
-  const b = await Booking.findById(req.params.id).populate('client');
+  const b = await Booking.findById(req.params.id).populate('client').populate('crew.staff', 'name');
   if (!b) return res.status(404).json({ error: 'Booking not found.' });
   const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
-  const token = await ensureShareToken(b);
-  const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
-  const logo = await getLogo();
+  const [biz, logo] = [await getBusiness(), await getLogo()];
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, biz, logo, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${token}` : null });
+  if (type === 'jobsheet') {
+    const crew = (b.crew || []).filter((c) => c.staff).map((c) => ({ name: c.staff.name, lead: c.lead }));
+    return jobSheetPdf(res, { b, biz, logo, crew });
+  }
+  const token = await ensureShareToken(b);
+  const url = `${biz.publicUrl}/q/${token}`;
+  const [money, payments, qr] = await Promise.all([summary(b), paymentsFor(b._id), qrFor(url)]);
+  bookingPdf(res, { b, money, payments, type, biz, logo, qr, quoteUrl: type === 'quote' ? url : null, pageUrl: url });
 }));
 
 function pick(body) {

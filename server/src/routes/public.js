@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Booking, Client, Item, Package, Photo, nextBookingNumber } from '../models/index.js';
 import { wrap } from '../middleware/auth.js';
-import { conflictsFor, defaultDocType, overlapping, paidFor, paymentsFor, summary } from '../services/bookings.js';
+import { conflictsFor, defaultDocType, overlapping, paidFor, paymentsFor, qrFor, summary } from '../services/bookings.js';
 import { freeQty } from '../lib/availability.js';
 import { bookingPdf, DOC_TYPES } from '../services/pdf.js';
 import { checkTransition } from '../lib/workflow.js';
@@ -44,12 +44,14 @@ r.get('/quotes/:token', wrap(async (req, res) => {
 r.get('/quotes/:token/pdf', wrap(async (req, res) => {
   const b = await byToken(req.params.token);
   if (!b) return res.status(404).json({ error: 'This quote link is not valid.' });
-  const type = DOC_TYPES[req.query.type] ? req.query.type : defaultDocType(b.status);
-  const [money, payments, biz] = await Promise.all([summary(b), paymentsFor(b._id), getBusiness()]);
-  const logo = await getLogo();
+  // Clients only ever get their own quote, confirmation or receipt, never the crew job sheet.
+  const type = ['quote', 'confirmation', 'receipt'].includes(req.query.type) ? req.query.type : defaultDocType(b.status);
+  const biz = await getBusiness();
+  const url = `${biz.publicUrl}/q/${req.params.token}`;
+  const [money, payments, logo, qr] = await Promise.all([summary(b), paymentsFor(b._id), getLogo(), qrFor(url)]);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${b.number}-${type}.pdf"`);
-  bookingPdf(res, { b, money, payments, type, biz, logo, quoteUrl: type === 'quote' ? `${biz.publicUrl}/q/${req.params.token}` : null });
+  bookingPdf(res, { b, money, payments, type, biz, logo, qr, quoteUrl: type === 'quote' ? url : null, pageUrl: url });
 }));
 
 // The client accepts the quote: items are held for RULES.holdDays, staff confirm on deposit.

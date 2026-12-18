@@ -114,7 +114,18 @@ function Detail({ id, onChange }) {
           <span className="big">Balance</span><span className="big n">{kes(Math.max(0, b.money.balance))}</span>
         </div>
         <ShareBox b={b} setMsg={setMsg} />
-        <h3 style={{ marginTop: 16 }}>Crew</h3>
+        <div className="head" style={{ marginTop: 16 }}>
+          <h3 style={{ margin: 0 }}>Crew</h3>
+          {!['enquiry', 'lost', 'released'].includes(b.status) && <button className="btn sm" onClick={async () => {
+            setMsg('');
+            try {
+              const blob = await apiBlob(`/bookings/${b._id}/pdf?type=jobsheet`);
+              const u = URL.createObjectURL(new File([blob], `${b.number}-job-sheet.pdf`, { type: 'application/pdf' }));
+              if (!window.open(u, '_blank', 'noopener')) { const a = Object.assign(document.createElement('a'), { href: u, download: `${b.number}-job-sheet.pdf` }); document.body.append(a); a.click(); a.remove(); }
+              setTimeout(() => URL.revokeObjectURL(u), 60000);
+            } catch (e) { setMsg(e.message); }
+          }}>Print job sheet</button>}
+        </div>
         {crew.map((c) => (
           <div key={c.staff} className="crew-row">
             <b style={{ minWidth: '9em' }}>{c.name}</b>

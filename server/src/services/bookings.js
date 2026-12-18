@@ -75,3 +75,9 @@ export function defaultDocType(status) {
   if (['enquiry', 'quoted', 'tentative', 'lost', 'released'].includes(status)) return 'quote';
   return 'confirmation';
 }
+
+/** QR code (PNG) pointing at the client's online page. */
+export async function qrFor(url) {
+  const QRCode = (await import('qrcode')).default;
+  return QRCode.toBuffer(url, { margin: 1, width: 300, errorCorrectionLevel: 'M', color: { dark: '#0f3f2e', light: '#ffffff' } });
+}

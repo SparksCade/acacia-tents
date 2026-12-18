@@ -11,7 +11,7 @@ Built on the MERN stack: **MongoDB, Express, React (Vite), Node 20+**.
 - `/request`: send the list with name, phone, venue and notes; it arrives as a Website enquiry in *Call back*
 - `/q/<link>`: the client's private quote page: view, download PDF, accept (holds items for 3 days)
 - Staff app is at `/admin`. Owner manages gallery photos and packages on *Website*, item photos and *Show online* on *Prices & stock*
-- Branded PDF quotation, booking confirmation and receipt; *Share PDF on WhatsApp* uses the phone's share sheet
+- Branded PDF quotation, booking confirmation and receipt, each with a QR code to the client's online page, the chosen look's reference photos, and a DEPOSIT RECEIVED / PAID IN FULL stamp when it applies. Staff-only crew **job sheet** (Print job sheet in the booking): venue, crew, look, item checklist with Loaded / Set up boxes, Back / Damaged columns, and handover and return signatures; *Share PDF on WhatsApp* uses the phone's share sheet
 - Business details and terms for documents: `server/src/config/business.js` (placeholders marked)
 
 ### Looks and media
