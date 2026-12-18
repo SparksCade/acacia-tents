@@ -49,14 +49,23 @@ const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../c
 if (fs.existsSync(dist)) {
   // Built JS/CSS have hashed names, so cache them for a year; the page itself is always re-checked,
   // so phones pick up new versions straight after a deploy. Media changes rarely: one day.
+  // Staff pages get the staff app's manifest, so "Install" on /admin adds "Acacia Staff", opening at /admin.
+  const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const staffHtml = indexHtml
+    .replace('href="/manifest.webmanifest"', 'href="/admin.webmanifest"')
+    .replace('content="Acacia Tents" />', 'content="Acacia Staff" />');
   app.use(express.static(dist, {
     setHeaders: (res, file) => {
-      if (file.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+      if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+      if (file.endsWith('index.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
       else if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       else res.setHeader('Cache-Control', 'public, max-age=86400');
     }
   }));
-  app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
+  app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(req.path === '/admin' || req.path.startsWith('/admin/') ? staffHtml : indexHtml);
+  });
 }
 
 // eslint-disable-next-line no-unused-vars

@@ -20,6 +20,7 @@ import { Logo } from './public/art.jsx';
 import Hire from './public/Hire.jsx';
 import Request, { Sent } from './public/Request.jsx';
 import QuotePage from './public/QuotePage.jsx';
+import InstallPrompt from './install.jsx';
 
 function Login() {
   const nav = useNavigate();
@@ -102,6 +103,7 @@ function App() {
         <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <InstallPrompt />
       </EventListProvider>
     </BrowserRouter>
   );

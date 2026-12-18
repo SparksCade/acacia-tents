@@ -107,3 +107,18 @@ a.ev{text-decoration:none}
 .brandrow{display:flex;gap:12px;align-items:center}
 .brandimg{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;flex:none}
 .brandimg.mark{background:none;padding:0}
+
+/* Install-the-app card (install.jsx): brand green with gold, bottom of the screen, above the request alert. */
+.install-card{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;width:min(94vw,560px);display:flex;gap:16px;align-items:flex-start;background:#0f3f2e;color:#f4efe3;border-radius:16px;padding:18px 16px 18px 18px;box-shadow:0 14px 40px rgb(0 0 0/.35);animation:install-in .35s ease-out both;font-family:Inter,system-ui,sans-serif}
+@keyframes install-in{from{opacity:0;transform:translate(-50%,24px)}}
+.install-icon{width:56px;height:56px;border-radius:12px;flex-shrink:0}
+.install-main{flex:1;min-width:0}
+.install-main h2{margin:0 0 4px;font:700 18px/1.25 'Inter Tight',Inter,sans-serif;color:#f2b705}
+.install-main p{margin:0;font-size:15px;line-height:1.45;color:#e8efe9}
+.install-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.install-yes,.install-no{min-height:44px;padding:0 22px;border-radius:10px;font:600 15px Inter,sans-serif;cursor:pointer}
+.install-yes{background:#f2b705;color:#0f3f2e;border:0}
+.install-no{background:transparent;color:#f2b705;border:1.5px solid rgb(242 183 5/.45)}
+.install-x{background:none;border:0;color:#f2b705;cursor:pointer;padding:4px;margin:-6px -4px 0 0;min-width:44px;min-height:44px;display:grid;place-items:center}
+.install-yes:focus-visible,.install-no:focus-visible,.install-x:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.install-card{animation:none}}

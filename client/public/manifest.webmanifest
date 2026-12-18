@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Acacia Tents & Events",
+  "short_name": "Acacia Tents",
+  "description": "Tents, décor, sound and catering for weddings and events in Garissa. See our looks and request a quote.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f3f2e",
+  "theme_color": "#0f3f2e",
+  "categories": ["lifestyle", "shopping"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Plan my event", "url": "/hire", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Send a request", "url": "/request", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
